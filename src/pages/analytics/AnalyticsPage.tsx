@@ -9,7 +9,8 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { QueryErrorState } from '@/components/ui/page-status'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { AccommodationMultiSelect } from '@/components/analytics/AccommodationMultiSelect'
-import { useAdminAnalyticsSummary } from '@/hooks/useAdminAnalytics'
+import { useAdminAnalyticsCharts, useAdminAnalyticsSummary } from '@/hooks/useAdminAnalytics'
+import { AnalyticsChartsPanel } from './AnalyticsChartsPanel'
 import { useAllAdminRooms, useHotelSettings } from '@/hooks/useHotel'
 import {
   ANALYTICS_DATE_TYPE_HINT,
@@ -47,6 +48,7 @@ export function AnalyticsPage() {
   const filters = useMemo(() => parseAnalyticsSearch(searchParams, new Date(), timezone), [searchParams, timezone])
   const period = analyticsPeriodReady(filters.from, filters.to)
   const summary = useAdminAnalyticsSummary(filters, { enabled: period.ok && canReadAnalytics(user?.role) })
+  const charts = useAdminAnalyticsCharts(filters, { enabled: period.ok && canReadAnalytics(user?.role) })
   const rooms = useAllAdminRooms()
   const roomTypes = useQuery({
     queryKey: ['admin-room-types-all', { active: undefined }],
@@ -207,6 +209,16 @@ export function AnalyticsPage() {
           <h3 className="font-serif text-2xl">4. Зведення</h3>
           <AnalyticsBody summary={summary.data} filters={filters} />
         </section>
+      ) : null}
+      {period.ok ? (
+        <AnalyticsChartsPanel
+          charts={charts.data}
+          isLoading={charts.isLoading}
+          error={charts.error}
+          createdBy={filters.createdBy ?? ''}
+          onCreatedBy={(value) => patch({ createdBy: value })}
+          onRetry={() => void charts.refetch()}
+        />
       ) : null}
     </div>
   )
