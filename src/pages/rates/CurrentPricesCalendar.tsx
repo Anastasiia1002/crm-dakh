@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { UnitNightPriceDialog } from './UnitNightPriceDialog'
 import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { Button } from '@/components/ui/button'
 import { Field } from '@/components/ui/field'
@@ -9,7 +10,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useAuth } from '@/hooks/useAuth'
 import { useCurrentPricesCalendar } from '@/hooks/useHotel'
 import { unitDisplayTitle } from '@/lib/accommodation-labels'
-import { CURRENT_PRICE_LABEL, CURRENT_PRICES_MAX_NIGHTS } from '@/lib/current-prices'
+import { CURRENT_PRICE_LABEL, CURRENT_PRICES_MAX_NIGHTS, nightPriceCanEdit, nightPriceLockCopy } from '@/lib/current-prices'
 import { errorMessage } from '@/lib/errors'
 import { formatDateShort, formatMoneyAmount, formatWeekday } from '@/lib/format'
 import { inclusiveNightCount, PRICE_PERIOD_PRESETS, pricePeriodRange, type PricePeriodPresetId } from '@/lib/price-nights'
@@ -18,15 +19,26 @@ import type { CurrentPriceNight } from '@/types'
 
 const CALENDAR_PRESETS = PRICE_PERIOD_PRESETS.filter((item) => item.id !== 'current-year')
 
-function PriceCell({ night }: { night: CurrentPriceNight }) {
-  if (night.missing || !night.amount) {
-    return (
+function PriceCell({ night, editable }: { night: CurrentPriceNight; editable: boolean }) {
+  const lockCopy = nightPriceLockCopy(night)
+  const amount =
+    night.missing || !night.amount ? (
       <span className="inline-flex rounded-sm border border-dashed border-border px-1.5 py-0.5 text-xs text-muted-foreground">
         {CURRENT_PRICE_LABEL.missing}
       </span>
+    ) : (
+      <p className="font-medium tabular-nums">{formatMoneyAmount(night.amount)}</p>
     )
-  }
-  return <p className="font-medium tabular-nums">{formatMoneyAmount(night.amount)}</p>
+  return (
+    <div className="space-y-1">
+      {editable ? (
+        <span className="block min-h-11 rounded-sm px-1 py-1 text-left hover:bg-surface-muted">{amount}</span>
+      ) : (
+        amount
+      )}
+      {lockCopy ? <p className="max-w-[11rem] text-xs whitespace-normal text-muted-foreground">{lockCopy}</p> : null}
+    </div>
+  )
 }
 
 export function CurrentPricesCalendar({
@@ -48,6 +60,8 @@ export function CurrentPricesCalendar({
 }) {
   const { user } = useAuth()
   const canWrite = canManageRates(user?.role)
+  const [editing, setEditing] = useState<{ roomId: string; unitName: string; night: CurrentPriceNight } | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const nightCount = inclusiveNightCount(firstNight, lastNight)
   const rangeTooLong = nightCount > CURRENT_PRICES_MAX_NIGHTS
   const inverted = Boolean(firstNight && lastNight && nightCount <= 0)
@@ -75,7 +89,11 @@ export function CurrentPricesCalendar({
       {embedded ? null : (
         <PageHeader
           title="Ціни"
-          description="Діючі ціни по номерах і будиночках. Щоб змінити їх — «Змінити ціни»."
+          description={
+            canWrite
+              ? 'Діючі ціни по номерах і будиночках. Натисніть вільну ніч, щоб змінити лише її, або «Змінити ціни» для періоду.'
+              : 'Діючі ціни по номерах і будиночках.'
+          }
           actions={
             canWrite ? (
               <Button type="button" onClick={onEditPrices}>
@@ -128,6 +146,7 @@ export function CurrentPricesCalendar({
       {calendar.isError ? (
         <p className="text-sm text-destructive">{errorMessage(calendar.error)}</p>
       ) : null}
+      {notice ? <p className="text-sm text-destructive">{notice}</p> : null}
       {calendar.data && empty ? <EmptyState>Немає номерів і будиночків</EmptyState> : null}
 
       {calendar.data && !empty
@@ -155,11 +174,28 @@ export function CurrentPricesCalendar({
                       <TableCell className="sticky left-0 z-10 bg-surface font-medium">
                         {unitDisplayTitle({ name: unit.name, number: unit.number })}
                       </TableCell>
-                      {unit.nights.map((night) => (
-                        <TableCell key={night.date} className="align-top">
-                          <PriceCell night={night} />
-                        </TableCell>
-                      ))}
+                      {unit.nights.map((night) => {
+                        const unitName = unitDisplayTitle({ name: unit.name, number: unit.number })
+                        const editable = nightPriceCanEdit(night, canWrite)
+                        return (
+                          <TableCell key={night.date} className="align-top">
+                            {editable ? (
+                              <button
+                                type="button"
+                                className="w-full min-w-0 rounded-sm text-left outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
+                                onClick={() => {
+                                  setNotice(null)
+                                  setEditing({ roomId: unit.roomId, unitName, night })
+                                }}
+                              >
+                                <PriceCell night={night} editable />
+                              </button>
+                            ) : (
+                              <PriceCell night={night} editable={false} />
+                            )}
+                          </TableCell>
+                        )
+                      })}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -167,6 +203,15 @@ export function CurrentPricesCalendar({
             </div>
           ))
         : null}
+      <UnitNightPriceDialog
+        unitName={editing?.unitName ?? ''}
+        roomId={editing?.roomId ?? ''}
+        night={editing?.night ?? null}
+        onOpenChange={(open) => {
+          if (!open) setEditing(null)
+        }}
+        onOccupied={(message) => setNotice(message)}
+      />
     </section>
   )
 }

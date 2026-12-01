@@ -2,7 +2,15 @@
  * Read-only current prices calendar. Run: npx --yes tsx src/lib/current-prices.verify.ts
  */
 import { readFileSync } from 'node:fs'
-import { CURRENT_PRICE_LABEL, CURRENT_PRICES_MAX_NIGHTS, currentPriceAmount } from './current-prices.js'
+import {
+  CURRENT_PRICE_LABEL,
+  CURRENT_PRICES_MAX_NIGHTS,
+  NIGHT_PRICE_LOCK_COPY,
+  currentPriceAmount,
+  nightPriceCanEdit,
+  nightPriceDraft,
+  nightPriceLockCopy,
+} from './current-prices.js'
 import { formatInclusiveDateRange } from './format.js'
 
 function assert(condition: boolean, message: string) {
@@ -18,6 +26,23 @@ assert(
   'uncovered nights are empty',
 )
 assert(CURRENT_PRICE_LABEL.missing === 'Ціну не задано', 'unset copy')
+assert(nightPriceDraft({ date: '2026-12-04', amount: null, missing: true, source: 'missing' }) === '', 'missing price stays empty')
+assert(nightPriceDraft({ date: '2026-12-04', amount: '3505.00', missing: false, source: 'commercial' }) === '3505.00', 'draft uses the effective amount')
+assert(nightPriceDraft({ date: '2026-12-04', amount: '0.00', missing: true, source: 'missing' }) === '', 'a missing flag does not prefill zero')
+assert(
+  nightPriceCanEdit({ date: '2026-12-04', amount: '1.00', missing: false, source: 'commercial', locked: false }, true),
+  'an unlocked night is editable for a writer',
+)
+assert(
+  !nightPriceCanEdit({ date: '2026-12-04', amount: '1.00', missing: false, source: 'commercial', locked: true, lockReason: 'occupied' }, true),
+  'occupied nights are not editable',
+)
+assert(
+  !nightPriceCanEdit({ date: '2026-12-04', amount: '1.00', missing: false, source: 'commercial' }, true),
+  'cells without a server lock flag stay closed',
+)
+assert(nightPriceLockCopy({ date: '2026-12-04', amount: '1.00', missing: false, source: 'commercial', lockReason: 'occupied' }) === NIGHT_PRICE_LOCK_COPY.occupied, 'occupied explanation')
+assert(nightPriceLockCopy({ date: '2026-10-01', amount: '1.00', missing: false, source: 'commercial', lockReason: 'past' }) === NIGHT_PRICE_LOCK_COPY.past, 'past explanation')
 assert(CURRENT_PRICES_MAX_NIGHTS === 62, 'calendar stays within the server night cap')
 
 const calendar = readFileSync(new URL('../pages/rates/CurrentPricesCalendar.tsx', import.meta.url), 'utf8')
@@ -32,6 +57,14 @@ assert(page.includes('CurrentPricesCalendar') && page.includes('PriceWorkspace')
 assert(page.includes('onSaved') && page.includes('roomIds'), 'successful apply returns to the calendar with the same units and nights')
 assert(!calendar.includes('end || lastNight'), 'first click does not keep the previous last night')
 assert(calendar.includes('visibleRange'), 'calendar query stays on the last complete range while picking')
+assert(calendar.includes('UnitNightPriceDialog'), 'a cell opens the one-night dialog')
+assert(calendar.includes('nightPriceCanEdit'), 'editability comes from the server lock flag')
+assert(calendar.includes('Ціна за ніч') || readFileSync(new URL('../pages/rates/UnitNightPriceDialog.tsx', import.meta.url), 'utf8').includes('Ціна за ніч, ₴'), 'dialog edits only the nightly price')
+const dialog = readFileSync(new URL('../pages/rates/UnitNightPriceDialog.tsx', import.meta.url), 'utf8')
+assert(dialog.includes('Скасувати') && dialog.includes('Зберегти'), 'dialog actions')
+assert(dialog.includes('nightPriceDraft'), 'dialog prefills the effective price')
+assert(dialog.includes('PRICE_NIGHT_OCCUPIED'), 'an occupied write refreshes the cell')
+assert(dialog.includes("'/api/admin/rates/prices/nights'") || readFileSync(new URL('../api/rates.ts', import.meta.url), 'utf8').includes('/api/admin/rates/prices/nights'), 'save uses the unit-night endpoint')
 assert(hooks.includes("queryKey: ['admin-current-prices'"), 'calendar query is read-only')
 assert(hooks.includes("'admin-current-prices'"), 'apply refreshes the calendar after a write elsewhere')
 
