@@ -62,7 +62,7 @@ export function AnalyticsChartsPanel({
 function ChartsBody({ charts }: { charts: AnalyticsCharts }) {
   const maxCreated = Math.max(1, ...charts.creationTrend.points.map((point) => point.bookings))
   return (
-    <div className="grid gap-6 lg:grid-cols-2">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       <ChartFrame title="Створення бронювань" basis={BASIS.created} hint={charts.definitions.creation}>
         {charts.breakdown.totals.bookings === 0 ? (
           <EmptyCopy>Немає бронювань, створених у цьому періоді.</EmptyCopy>
