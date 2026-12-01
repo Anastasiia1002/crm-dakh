@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Pagination } from '@/components/ui/pagination'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/ui/page-header'
+import { hasPermission } from '@/lib/permissions'
 import { EmptyState, LoadingState, SectionHeading } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
@@ -112,7 +113,7 @@ const PERCENT_RE = /^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/
 
 export function SettingsPage() {
   const { user } = useAuth()
-  const canEdit = user?.role === 'owner' || user?.role === 'admin'
+  const canEdit = hasPermission(user, 'settings.update')
   const canEditPolicies = canManageRates(user)
   const hotel = useHotelSettings()
   const booking = useHotelBookingSettings()

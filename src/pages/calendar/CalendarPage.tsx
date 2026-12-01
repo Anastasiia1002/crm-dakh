@@ -64,8 +64,8 @@ export function CalendarPage() {
   const compact = !desktop
   const fixture = import.meta.env.DEV && searchParams.get('fixture') === 'mobile'
   const { user } = useAuth()
-  const canWrite = showCalendarBlockButton(user?.role)
-  const nightIntent = emptyNightIntent(user?.role)
+  const canWrite = showCalendarBlockButton(user)
+  const nightIntent = emptyNightIntent(user)
   const [start, setStart] = useState(todayIso())
   const [kind, setKind] = useState<RoomTypeKind | 'all'>('all')
   const [inventoryFilter, setInventoryFilter] = useState<InventoryActiveFilter>('active')
