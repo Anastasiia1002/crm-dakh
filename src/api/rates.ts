@@ -18,6 +18,7 @@ import type {
   LengthStayDiscountListQuery,
   LengthStayDiscountUpdateInput,
   LengthStayPreview,
+  CurrentPriceNight,
   CurrentPricesCalendarView,
   PricePeriod,
   PriceWorkspaceInput,
@@ -250,6 +251,17 @@ export async function updateCancellationPolicy(
   return apiRequest(`/api/admin/rates/cancellation-policies/${id}`, {
     method: 'PATCH',
     body,
+  })
+}
+
+export async function setUnitNightPrice(input: {
+  roomId: string
+  night: string
+  price: string
+}): Promise<CurrentPriceNight & { roomId: string }> {
+  return apiRequest('/api/admin/rates/prices/nights', {
+    method: 'POST',
+    body: input,
   })
 }
 

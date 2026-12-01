@@ -374,6 +374,8 @@ export type CurrentPriceNight = {
   amount: string | null
   missing: boolean
   source: 'commercial' | 'missing'
+  locked?: boolean
+  lockReason?: 'occupied' | 'past' | null
 }
 
 export type CurrentPricesCalendarView = {

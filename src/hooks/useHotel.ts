@@ -47,6 +47,7 @@ import {
   listLengthStayDiscounts,
   listRatePlans,
   getCurrentPricesCalendar,
+  setUnitNightPrice,
   listRoomPrices,
   previewDayPrice,
   previewLengthStay,
@@ -443,6 +444,15 @@ export function useCurrentPricesCalendar(query: { firstNight: string; lastNight:
     queryKey: ['admin-current-prices', query],
     queryFn: () => getCurrentPricesCalendar(query!),
     enabled: Boolean(query),
+  })
+}
+
+export function useSetUnitNightPrice() {
+  const refresh = useRefresh()
+  return useMutation({
+    mutationFn: setUnitNightPrice,
+    onSuccess: () => refresh(['admin-current-prices']),
+    onError: () => refresh(['admin-current-prices']),
   })
 }
 
