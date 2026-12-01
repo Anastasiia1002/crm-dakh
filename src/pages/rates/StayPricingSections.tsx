@@ -96,7 +96,7 @@ const WEEKDAYS = [
 
 export function StayPricingSections() {
   const { user } = useAuth()
-  const canWrite = canManageRates(user?.role)
+  const canWrite = canManageRates(user)
   return (
     <>
       <DayPriceSection canWrite={canWrite} />
@@ -107,7 +107,7 @@ export function StayPricingSections() {
 
 export function LengthStayDiscountsPanel() {
   const { user } = useAuth()
-  return <LengthStaySection canWrite={canManageRates(user?.role)} />
+  return <LengthStaySection canWrite={canManageRates(user)} />
 }
 
 function DayPriceSection({ canWrite }: { canWrite: boolean }) {

@@ -89,7 +89,7 @@ export function AccommodationEditorPage() {
   const requestedKind = parseKind(params.get('kind'))
   const room = useAdminRoom(id)
   const { user } = useAuth()
-  const canWrite = canManageAccommodations(user?.role)
+  const canWrite = canManageAccommodations(user)
   const amenityCatalog = useAdminAmenities()
   const create = useCreateAdminRoom()
   const createType = useCreateAdminRoomType()

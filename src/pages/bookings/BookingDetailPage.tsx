@@ -110,11 +110,11 @@ export function BookingDetailPage() {
   const booking = bookingQuery.data
   const price = booking.price
   const actions = adminBookingStatusActions(booking.status).filter(
-    (action) => action !== 'cancel' || canCancelBookings(user?.role),
+    (action) => action !== 'cancel' || canCancelBookings(user),
   )
   const closed = isAdminBookingTerminal(booking.status)
   const canEdit = canEditAdminBookingProfile(booking.status)
-  const canMove = canEditAdminBookingCommercial(booking.status) && canReassignAdminBookingRoom(user?.role)
+  const canMove = canEditAdminBookingCommercial(booking.status) && canReassignAdminBookingRoom(user)
   const notes = bookingWorkspaceHasNotes(booking)
   const cancellation = bookingWorkspaceHasCancellation(booking)
 

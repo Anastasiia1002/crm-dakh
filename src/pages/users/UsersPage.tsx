@@ -56,6 +56,8 @@ import {
   type UsersPageTab,
 } from '@/lib/users-page-tabs'
 import { getAdminUser } from '@/api/users'
+import { hasPermission } from '@/lib/permissions'
+import { RoleAccessPanel, useRoleAccess } from './RoleAccessPanel'
 import type { AdminInvitation, AdminInvitationStatus, AdminUser, UserRole } from '@/types'
 
 function invitationStatusLabel(status: AdminInvitationStatus) {
@@ -105,10 +107,12 @@ export function UsersPage() {
   const { user, logout } = useAuth()
   const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
-  const canAccess = canAccessUsersManagement(user?.role)
-  const canCreate = canCreateAdminUsers(user?.role)
-  const canInvite = canInviteAdminUsers(user?.role)
-  const allowedTabs = usersPageTabsFor(user?.role)
+  const canAccess = canAccessUsersManagement(user)
+  const canCreate = canCreateAdminUsers(user)
+  const canInvite = canInviteAdminUsers(user)
+  const canManageAccess = hasPermission(user, 'users.roles.manage')
+  const roleAccess = useRoleAccess(canManageAccess)
+  const allowedTabs = roleAccess.isSuccess ? ([...usersPageTabsFor(user), 'access'] as const) : usersPageTabsFor(user)
   const tab = parseUsersPageTab(searchParams.get('tab'), allowedTabs)
   const [page, setPage] = useState(1)
   const [editing, setEditing] = useState<AdminUser | 'new' | null>(null)
@@ -151,7 +155,7 @@ export function UsersPage() {
   const pagination = users.data?.pagination
 
   async function openRevoke(item: AdminUser) {
-    if (!canManageAdminAccount(user?.role, item)) {
+    if (!canManageAdminAccount(user, item)) {
       toast.error('Недостатньо прав для цієї дії')
       return
     }
@@ -166,7 +170,7 @@ export function UsersPage() {
   }
 
   function openEdit(item: AdminUser) {
-    if (!canManageAdminAccount(user?.role, item)) {
+    if (!canManageAdminAccount(user, item)) {
       toast.error('Недостатньо прав для цієї дії')
       return
     }
@@ -174,7 +178,7 @@ export function UsersPage() {
   }
 
   function openPassword(item: AdminUser) {
-    if (!canManageAdminAccount(user?.role, item)) {
+    if (!canManageAdminAccount(user, item)) {
       toast.error('Недостатньо прав для цієї дії')
       return
     }
@@ -391,7 +395,7 @@ export function UsersPage() {
                     {formatDateTime(item.expiresAt)}
                   </TableCell>
                   <TableCell stickyActions className="text-right">
-                    {canInvite && item.status === 'pending' && item.role !== 'owner' && canInviteRole(user?.role, item.role) ? (
+                    {canInvite && item.status === 'pending' && item.role !== 'owner' && canInviteRole(user, item.role) ? (
                       <Button size="sm" variant="ghost" onClick={() => setResending(item)}>
                         Надіслати знову
                       </Button>
@@ -405,7 +409,7 @@ export function UsersPage() {
           <MobileList>
             {invitationItems.map((item) => {
               const canResend =
-                canInvite && item.status === 'pending' && item.role !== 'owner' && canInviteRole(user?.role, item.role)
+                canInvite && item.status === 'pending' && item.role !== 'owner' && canInviteRole(user, item.role)
               return (
                 <MobileCard key={item.id}>
                   <MobileCardHeader
@@ -439,6 +443,14 @@ export function UsersPage() {
 
       <TabsContent value="audit">
         {tab === 'audit' ? <AuditLogPanel /> : null}
+        {tab === 'access' ? (
+          <RoleAccessPanel
+            access={roleAccess.data}
+            isLoading={roleAccess.isLoading}
+            error={roleAccess.error}
+            onRetry={() => void roleAccess.refetch()}
+          />
+        ) : null}
       </TabsContent>
 
       <InviteAdminDialog open={inviting} onOpenChange={setInviting} />
@@ -458,7 +470,7 @@ export function UsersPage() {
         }}
         onConfirm={() => {
           if (!resending || resending.role === 'owner') return
-          if (!canInviteAdminUsers(user?.role) || !canInviteRole(user?.role, resending.role)) {
+          if (!canInviteAdminUsers(user) || !canInviteRole(user, resending.role)) {
             toast.error('Недостатньо прав для цієї дії')
             setResending(null)
             return
@@ -516,7 +528,7 @@ export function UsersPage() {
         }}
         onConfirm={() => {
           if (!revokeUser) return
-          if (!canManageAdminAccount(user?.role, revokeUser)) {
+          if (!canManageAdminAccount(user, revokeUser)) {
             toast.error('Недостатньо прав для цієї дії')
             setRevokeUser(null)
             setRevokeSessions(null)
@@ -581,7 +593,7 @@ function UserRowActions({
 function InviteAdminDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { user } = useAuth()
   const invite = useInviteAdminUser()
-  const allowedRoles = inviteableFrontendRoles(user?.role)
+  const allowedRoles = inviteableFrontendRoles(user)
   const [confirming, setConfirming] = useState(false)
   const form = useForm<z.infer<typeof inviteSchema>>({
     resolver: zodResolver(inviteSchema),
@@ -609,7 +621,7 @@ function InviteAdminDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           <form
             className="space-y-4"
             onSubmit={form.handleSubmit(() => {
-              if (!canInviteAdminUsers(user?.role) || !canInviteRole(user?.role, form.getValues('role'))) {
+              if (!canInviteAdminUsers(user) || !canInviteRole(user, form.getValues('role'))) {
                 toast.error('Недостатньо прав для цієї дії')
                 return
               }
@@ -634,7 +646,7 @@ function InviteAdminDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               <Select
                 value={form.watch('role')}
                 onValueChange={(value: 'admin' | 'manager' | 'receptionist') => {
-                  if (!canInviteRole(user?.role, value)) return
+                  if (!canInviteRole(user, value)) return
                   form.setValue('role', value)
                 }}
               >
@@ -669,7 +681,7 @@ function InviteAdminDialog({ open, onOpenChange }: { open: boolean; onOpenChange
           if (!next) setConfirming(false)
         }}
         onConfirm={() => {
-          if (!canInviteAdminUsers(user?.role) || !canInviteRole(user?.role, form.getValues('role'))) {
+          if (!canInviteAdminUsers(user) || !canInviteRole(user, form.getValues('role'))) {
             toast.error('Недостатньо прав для цієї дії')
             return
           }
@@ -732,7 +744,7 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
         <form
           className="space-y-4"
           onSubmit={form.handleSubmit(async (values) => {
-            if (!canCreateAdminUsers(user?.role)) {
+            if (!canCreateAdminUsers(user)) {
               toast.error('Недостатньо прав для цієї дії')
               return
             }
@@ -806,10 +818,10 @@ function EditUserDialog({
 }) {
   const { user } = useAuth()
   const update = useUpdateAdminUser()
-  const canManageRole = canChangeAdminRoleOrActive(user?.role)
-  const canToggleActive = canDeactivateUsers(user?.role) && canManageAdminAccount(user?.role, item)
-  const canManage = canManageAdminAccount(user?.role, item)
-  const canEditProfile = canUpdateAdminUsers(user?.role) && canManage
+  const canManageRole = canChangeAdminRoleOrActive(user)
+  const canToggleActive = canDeactivateUsers(user) && canManageAdminAccount(user, item)
+  const canManage = canManageAdminAccount(user, item)
+  const canEditProfile = canUpdateAdminUsers(user) && canManage
   const isSelf = Boolean(user && item.id === user.id)
   const form = useForm<z.infer<typeof profileSchema>>({
     resolver: zodResolver(profileSchema),

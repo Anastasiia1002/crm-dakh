@@ -57,7 +57,7 @@ const schema = z
 
 export function PromoCodesPage() {
   const { user } = useAuth()
-  const canWrite = canManageRates(user?.role)
+  const canWrite = canManageRates(user)
   const promos = usePromoCodes()
   const toggle = useTogglePromo()
   const remove = useDeletePromo()

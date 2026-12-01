@@ -116,7 +116,7 @@ type FormValues = z.infer<typeof schema>
 
 export function ServicesPage() {
   const { user } = useAuth()
-  const canWrite = canManageAdminServices(user?.role)
+  const canWrite = canManageAdminServices(user)
   const catalog = useManagedAdminServices()
   const update = useUpdateAdminService()
   const [editing, setEditing] = useState<AdminManagedService | 'new' | null>(null)

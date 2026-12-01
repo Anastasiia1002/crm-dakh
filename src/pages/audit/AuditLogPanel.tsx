@@ -48,9 +48,9 @@ function isAuditCategory(value: string | null): value is AuditCategory {
 
 export function AuditLogPanel() {
   const { user } = useAuth()
-  const canRead = canReadAudit(user?.role)
-  const canExport = canExportAudit(user?.role)
-  const canListStaff = canAccessUsersManagement(user?.role)
+  const canRead = canReadAudit(user)
+  const canExport = canExportAudit(user)
+  const canListStaff = canAccessUsersManagement(user)
   const [params, setParams] = useSearchParams()
   const dateFrom = params.get('dateFrom') ?? ''
   const dateTo = params.get('dateTo') ?? ''

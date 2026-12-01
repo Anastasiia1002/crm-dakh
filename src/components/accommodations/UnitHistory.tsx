@@ -17,7 +17,7 @@ const PAGE_SIZE = 20
 
 export function UnitHistory({ roomId }: { roomId: string }) {
   const { user } = useAuth()
-  const canOpenBooking = hasPermission(user?.role, 'bookings.read')
+  const canOpenBooking = hasPermission(user, 'bookings.read')
   const [page, setPage] = useState(1)
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')

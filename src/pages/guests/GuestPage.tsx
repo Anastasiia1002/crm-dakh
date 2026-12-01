@@ -17,7 +17,7 @@ const HISTORY_PAGE_SIZE = 20
 
 export function GuestPage() {
   const { user } = useAuth()
-  const canWrite = canWriteGuests(user?.role)
+  const canWrite = canWriteGuests(user)
   const { id = '' } = useParams()
   const [historyPage, setHistoryPage] = useState(1)
   const [historyGuestId, setHistoryGuestId] = useState(id)

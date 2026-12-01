@@ -113,7 +113,7 @@ const PERCENT_RE = /^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/
 export function SettingsPage() {
   const { user } = useAuth()
   const canEdit = user?.role === 'owner' || user?.role === 'admin'
-  const canEditPolicies = canManageRates(user?.role)
+  const canEditPolicies = canManageRates(user)
   const hotel = useHotelSettings()
   const booking = useHotelBookingSettings()
   const [policyPage, setPolicyPage] = useState(1)

@@ -94,7 +94,6 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
       permission !== 'users.invite' &&
       permission !== 'users.deactivate' &&
       permission !== 'users.roles.manage' &&
-      permission !== 'audit.read' &&
       permission !== 'audit.export',
   ),
   manager: [
@@ -106,16 +105,31 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'users.read',
     'users.invite',
     'users.deactivate',
+    'audit.read',
   ],
   receptionist: STAFF_OPERATIONS,
 }
 
-export function hasPermission(role: UserRole | undefined, permission: Permission): boolean {
+export type AccessSubject = UserRole | { role?: UserRole | null; permissions?: readonly string[] | null } | null | undefined
+
+export function roleOf(subject: AccessSubject): UserRole | undefined {
+  if (!subject) return undefined
+  if (typeof subject === 'string') return subject
+  return subject.role ?? undefined
+}
+
+export function hasPermission(subject: AccessSubject, permission: Permission): boolean {
+  if (!subject) return false
+  if (typeof subject === 'object' && subject.permissions) {
+    return subject.permissions.includes(permission)
+  }
+  const role = roleOf(subject)
   if (!role) return false
   return ROLE_PERMISSIONS[role]?.includes(permission) ?? false
 }
 
-export function inviteableFrontendRoles(role: UserRole | undefined): Array<Exclude<UserRole, 'owner'>> {
+export function inviteableFrontendRoles(subject: AccessSubject): Array<Exclude<UserRole, 'owner'>> {
+  const role = roleOf(subject)
   if (role === 'owner') return ['admin', 'manager', 'receptionist']
   if (role === 'manager') return ['receptionist']
   return []

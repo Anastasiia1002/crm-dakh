@@ -21,11 +21,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useQuery({
     queryKey: ['session'],
     queryFn: restoreSession,
-    staleTime: Infinity,
+    staleTime: 0,
     gcTime: Infinity,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    refetchOnWindowFocus: false,
+    refetchOnMount: true,
+    refetchOnReconnect: true,
+    refetchOnWindowFocus: true,
     retry: (count, error) => isRecoverableConnectionError(error) && count < 2,
   })
 

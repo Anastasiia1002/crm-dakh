@@ -47,7 +47,7 @@ export function CurrentPricesCalendar({
   onEditPrices: () => void
 }) {
   const { user } = useAuth()
-  const canWrite = canManageRates(user?.role)
+  const canWrite = canManageRates(user)
   const nightCount = inclusiveNightCount(firstNight, lastNight)
   const rangeTooLong = nightCount > CURRENT_PRICES_MAX_NIGHTS
   const inverted = Boolean(firstNight && lastNight && nightCount <= 0)

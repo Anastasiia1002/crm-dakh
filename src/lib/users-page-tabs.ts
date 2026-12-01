@@ -1,22 +1,23 @@
+import type { AccessSubject } from '@/lib/permissions'
 import { canAccessUsersManagement, canReadAudit } from '@/lib/roles'
-import type { UserRole } from '@/types'
 
-export const USERS_PAGE_TAB_VALUES = ['users', 'invitations', 'audit'] as const
+export const USERS_PAGE_TAB_VALUES = ['users', 'invitations', 'audit', 'access'] as const
 export type UsersPageTab = (typeof USERS_PAGE_TAB_VALUES)[number]
 
 export const USERS_PAGE_TAB_LABEL: Record<UsersPageTab, string> = {
   users: 'Користувачі',
   invitations: 'Запрошення',
   audit: 'Журнал дій',
+  access: 'Ролі та доступи',
 }
 
 export const AUDIT_SEARCH_KEYS = ['dateFrom', 'dateTo', 'actorId', 'category', 'entityType', 'page'] as const
 
-export function canAccessUsersPage(role: UserRole | undefined) {
+export function canAccessUsersPage(role: AccessSubject) {
   return canAccessUsersManagement(role) || canReadAudit(role)
 }
 
-export function usersPageTabsFor(role: UserRole | undefined): UsersPageTab[] {
+export function usersPageTabsFor(role: AccessSubject): UsersPageTab[] {
   const tabs: UsersPageTab[] = []
   if (canAccessUsersManagement(role)) {
     tabs.push('users', 'invitations')

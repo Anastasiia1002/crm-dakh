@@ -1,5 +1,5 @@
 import { ApiError } from '@/lib/api-error'
-import { hasPermission, inviteableFrontendRoles } from '@/lib/permissions'
+import { hasPermission, inviteableFrontendRoles, roleOf, type AccessSubject } from '@/lib/permissions'
 import type { UserRole } from '@/types'
 
 export const backendRoleToFrontend = {
@@ -27,98 +27,99 @@ export function mapFrontendRole(role: UserRole): BackendAdminRole {
   return frontendRoleToBackend[role]
 }
 
-export function canAccessUsersManagement(role: UserRole | undefined) {
+export function canAccessUsersManagement(role: AccessSubject) {
   return hasPermission(role, 'users.read')
 }
 
-export function canCreateAdminUsers(role: UserRole | undefined) {
+export function canCreateAdminUsers(role: AccessSubject) {
   return hasPermission(role, 'users.create')
 }
 
-export function canUpdateAdminUsers(role: UserRole | undefined) {
+export function canUpdateAdminUsers(role: AccessSubject) {
   return hasPermission(role, 'users.update')
 }
 
-export function canInviteAdminUsers(role: UserRole | undefined) {
+export function canInviteAdminUsers(role: AccessSubject) {
   return hasPermission(role, 'users.invite')
 }
 
-export function canChangeAdminRoleOrActive(role: UserRole | undefined) {
+export function canChangeAdminRoleOrActive(role: AccessSubject) {
   return hasPermission(role, 'users.roles.manage')
 }
 
-export function canDeactivateUsers(role: UserRole | undefined) {
+export function canDeactivateUsers(role: AccessSubject) {
   return hasPermission(role, 'users.deactivate')
 }
 
-export function canManageAdminAccount(actorRole: UserRole | undefined, target: { role: UserRole }) {
-  if (actorRole === 'owner') return true
-  if (actorRole === 'admin') return target.role !== 'owner'
-  if (actorRole === 'manager') return target.role === 'receptionist'
+export function canManageAdminAccount(actorRole: AccessSubject, target: { role: UserRole }) {
+  const role = roleOf(actorRole)
+  if (role === 'owner') return true
+  if (role === 'admin') return target.role !== 'owner'
+  if (role === 'manager') return target.role === 'receptionist'
   return false
 }
 
-export function canManageAccommodations(role: UserRole | undefined) {
+export function canManageAccommodations(role: AccessSubject) {
   return hasPermission(role, 'accommodations.write')
 }
 
-export function canManageRoomAvailability(role: UserRole | undefined) {
+export function canManageRoomAvailability(role: AccessSubject) {
   return hasPermission(role, 'accommodations.availability')
 }
 
-export function canResetStaffPasswords(role: UserRole | undefined) {
+export function canResetStaffPasswords(role: AccessSubject) {
   return hasPermission(role, 'users.password')
 }
 
-export function canRevokeStaffSessions(role: UserRole | undefined) {
+export function canRevokeStaffSessions(role: AccessSubject) {
   return hasPermission(role, 'users.sessions')
 }
 
-export function canManageRates(role: UserRole | undefined) {
+export function canManageRates(role: AccessSubject) {
   return hasPermission(role, 'pricing.update')
 }
 
-export function canManageAdminServices(role: UserRole | undefined) {
+export function canManageAdminServices(role: AccessSubject) {
   return hasPermission(role, 'services.update')
 }
 
-export function canReassignBookingRoom(role: UserRole | undefined) {
+export function canReassignBookingRoom(role: AccessSubject) {
   return hasPermission(role, 'bookings.reassign')
 }
 
-export function canReadGuests(role: UserRole | undefined) {
+export function canReadGuests(role: AccessSubject) {
   return hasPermission(role, 'guests.read')
 }
 
-export function canWriteGuests(role: UserRole | undefined) {
+export function canWriteGuests(role: AccessSubject) {
   return hasPermission(role, 'guests.update')
 }
 
-export function canExportGuests(role: UserRole | undefined) {
+export function canExportGuests(role: AccessSubject) {
   return hasPermission(role, 'guests.export')
 }
 
-export function canImportGuests(role: UserRole | undefined) {
+export function canImportGuests(role: AccessSubject) {
   return hasPermission(role, 'guests.import')
 }
 
-export function canReadAnalytics(role: UserRole | undefined) {
+export function canReadAnalytics(role: AccessSubject) {
   return hasPermission(role, 'analytics.read')
 }
 
-export function canReadAudit(role: UserRole | undefined) {
+export function canReadAudit(role: AccessSubject) {
   return hasPermission(role, 'audit.read')
 }
 
-export function canExportAudit(role: UserRole | undefined) {
+export function canExportAudit(role: AccessSubject) {
   return hasPermission(role, 'audit.export')
 }
 
-export function canCancelBookings(role: UserRole | undefined) {
+export function canCancelBookings(role: AccessSubject) {
   return hasPermission(role, 'bookings.cancel')
 }
 
-export function canInviteRole(actor: UserRole | undefined, target: UserRole) {
+export function canInviteRole(actor: AccessSubject, target: UserRole) {
   return (inviteableFrontendRoles(actor) as UserRole[]).includes(target)
 }
 

@@ -15,7 +15,7 @@ export const LENGTH_STAY_POLICY =
 
 export function RatesPage() {
   const { user } = useAuth()
-  const canWrite = canManageRates(user?.role)
+  const canWrite = canManageRates(user)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'discounts' ? 'discounts' : 'prices'
   const initial = pricePeriodRange('current-month')

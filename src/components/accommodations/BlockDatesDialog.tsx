@@ -80,7 +80,7 @@ export function BlockDatesDialog({
   onDraftChange?: (draft: { roomId: string; startDate: string; endDate: string } | null) => void
 }) {
   const { user } = useAuth()
-  const canWrite = canManageRoomAvailability(user?.role)
+  const canWrite = canManageRoomAvailability(user)
   const save = useCreateAdminRoomBlock()
   const lock = useRef(createSubmitLock())
   const wasOpen = useRef(false)

@@ -54,8 +54,8 @@ export function PriceWorkspace({
   initialRoomIds?: string[]
 }) {
   const { user } = useAuth()
-  const canWrite = canManageRates(user?.role)
-  const canOpenBooking = hasPermission(user?.role, 'bookings.read')
+  const canWrite = canManageRates(user)
+  const canOpenBooking = hasPermission(user, 'bookings.read')
   const rooms = useAllAdminRooms()
   const types = useQuery({
     queryKey: ['admin-room-types-all', { active: undefined }],
