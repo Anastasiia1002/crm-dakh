@@ -95,6 +95,7 @@ export type AnalyticsFilterState = {
   categoryIds: string[] | typeof ANALYTICS_NONE | 'all'
   roomIds: string[] | typeof ANALYTICS_NONE | 'all'
   statuses: BookingStatus[] | typeof ANALYTICS_NONE | 'all'
+  createdBy?: string
 }
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/
@@ -142,6 +143,7 @@ export function defaultAnalyticsFilters(now = new Date(), timeZone = HOTEL_TIME_
     categoryIds: 'all',
     roomIds: 'all',
     statuses: 'all',
+    createdBy: '',
   }
 }
 
@@ -160,6 +162,7 @@ export function parseAnalyticsSearch(search: URLSearchParams, now = new Date(), 
     categoryIds: parseIdFilter(search.get('categories')),
     roomIds: parseIdFilter(search.get('rooms')),
     statuses: parseStatusFilter(search.get('statuses')),
+    createdBy: parseAuthor(search.get('author')),
   }
 }
 
@@ -171,7 +174,14 @@ export function analyticsSearchParams(filters: AnalyticsFilterState): URLSearchP
   writeFilter(search, 'categories', filters.categoryIds)
   writeFilter(search, 'rooms', filters.roomIds)
   writeFilter(search, 'statuses', filters.statuses)
+  if (filters.createdBy) search.set('author', filters.createdBy)
   return search
+}
+
+function parseAuthor(value: string | null): string {
+  if (!value) return ''
+  if (value === 'website' || value === 'unknown') return value
+  return UUID_PATTERN.test(value) ? value : ''
 }
 
 export function toAnalyticsQuery(filters: AnalyticsFilterState): {
