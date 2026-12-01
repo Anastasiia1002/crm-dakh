@@ -57,6 +57,7 @@ import {
 } from '@/lib/users-page-tabs'
 import { getAdminUser } from '@/api/users'
 import { hasPermission } from '@/lib/permissions'
+import { EmployeeOverridesPanel } from './EmployeeOverridesPanel'
 import { RoleAccessPanel, useRoleAccess } from './RoleAccessPanel'
 import type { AdminInvitation, AdminInvitationStatus, AdminUser, UserRole } from '@/types'
 
@@ -838,7 +839,7 @@ function EditUserDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className={canManageRole ? 'max-w-3xl' : undefined}>
         <DialogHeader>
           <DialogTitle>Редагувати користувача</DialogTitle>
         </DialogHeader>
@@ -933,6 +934,14 @@ function EditUserDialog({
             </Button>
           </DialogFooter>
         </form>
+        {canManageRole ? (
+          <EmployeeOverridesPanel
+            adminUserId={item.id}
+            employeeName={`${item.firstName} ${item.lastName}`}
+            selectedRole={form.watch('role')}
+            open={open}
+          />
+        ) : null}
       </DialogContent>
     </Dialog>
   )
