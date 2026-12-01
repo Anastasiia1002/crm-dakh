@@ -443,6 +443,8 @@ export function UsersPage() {
 
       <TabsContent value="audit">
         {tab === 'audit' ? <AuditLogPanel /> : null}
+      </TabsContent>
+      <TabsContent value="access">
         {tab === 'access' ? (
           <RoleAccessPanel
             access={roleAccess.data}
