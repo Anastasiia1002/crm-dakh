@@ -1,6 +1,6 @@
 import { addCalendarDays } from '@/lib/dates'
+import type { AccessSubject } from '@/lib/permissions'
 import { canManageRoomAvailability } from '@/lib/roles'
-import type { UserRole } from '@/types'
 
 /** Half-open stay [startDate, endDate) on one physical room. */
 export type NightSelection = {
@@ -9,13 +9,13 @@ export type NightSelection = {
   endDate: string
 }
 
-export function showCalendarBlockButton(role: UserRole | undefined) {
-  return canManageRoomAvailability(role)
+export function showCalendarBlockButton(subject: AccessSubject) {
+  return canManageRoomAvailability(subject)
 }
 
 /** Writers pick a range first. Other staff keep the one-click booking shortcut. */
-export function emptyNightIntent(role: UserRole | undefined): 'select' | 'book' {
-  return canManageRoomAvailability(role) ? 'select' : 'book'
+export function emptyNightIntent(subject: AccessSubject): 'select' | 'book' {
+  return canManageRoomAvailability(subject) ? 'select' : 'book'
 }
 
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/

@@ -40,11 +40,11 @@ function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth()
-  const primaryItems = canReadAnalytics(user?.role)
+  const primaryItems = canReadAnalytics(user)
     ? primaryNav
     : primaryNav.filter((item) => item.to !== '/admin/analytics')
   const secondaryItems = secondaryNav.filter((item) => {
-    if (item.to === '/admin/users') return canAccessUsersPage(user?.role)
+    if (item.to === '/admin/users') return canAccessUsersPage(user)
     return true
   })
 

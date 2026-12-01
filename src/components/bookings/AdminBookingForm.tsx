@@ -103,7 +103,7 @@ export function AdminBookingForm({
   const isEdit = Boolean(booking)
   const commercial = !booking || canEditAdminBookingCommercial(booking.status)
   const profile = !booking || canEditAdminBookingProfile(booking.status)
-  const canReassign = canReassignAdminBookingRoom(user?.role)
+  const canReassign = canReassignAdminBookingRoom(user)
 
   const [edited, setEdited] = useState(false)
   usePreserveEdits(edited)

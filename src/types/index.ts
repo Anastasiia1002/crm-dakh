@@ -736,6 +736,7 @@ export type AdminUser = {
   lastName: string
   email: string
   role: UserRole
+  permissions?: string[]
   active: boolean
   lastLoginAt?: string | null
   createdAt?: string

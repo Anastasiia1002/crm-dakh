@@ -38,9 +38,9 @@ function isSort(value: string | null): value is DirectorySort {
 
 export function GuestsPage() {
   const { user } = useAuth()
-  const canWrite = canWriteGuests(user?.role)
-  const canExport = canExportGuests(user?.role)
-  const canImport = canImportGuests(user?.role)
+  const canWrite = canWriteGuests(user)
+  const canExport = canExportGuests(user)
+  const canImport = canImportGuests(user)
   const [params, setParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)

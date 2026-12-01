@@ -25,6 +25,7 @@ type BackendAdmin = {
   lastName: string
   role: string
   active: boolean
+  permissions?: unknown
 }
 
 installAuthStorageListener()
@@ -119,9 +120,15 @@ function toAdminUser(admin: BackendAdmin): AdminUser {
     firstName: admin.firstName,
     lastName: admin.lastName,
     role: mapBackendRole(admin.role),
+    permissions: parsePermissions(admin.permissions),
     active: admin.active,
     lastLoginAt: null,
   }
+}
+
+function parsePermissions(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined
+  return value.filter((item): item is string => typeof item === 'string')
 }
 
 function toLoginError(error: unknown) {

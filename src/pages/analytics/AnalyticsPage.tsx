@@ -47,8 +47,8 @@ export function AnalyticsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const filters = useMemo(() => parseAnalyticsSearch(searchParams, new Date(), timezone), [searchParams, timezone])
   const period = analyticsPeriodReady(filters.from, filters.to)
-  const summary = useAdminAnalyticsSummary(filters, { enabled: period.ok && canReadAnalytics(user?.role) })
-  const charts = useAdminAnalyticsCharts(filters, { enabled: period.ok && canReadAnalytics(user?.role) })
+  const summary = useAdminAnalyticsSummary(filters, { enabled: period.ok && canReadAnalytics(user) })
+  const charts = useAdminAnalyticsCharts(filters, { enabled: period.ok && canReadAnalytics(user) })
   const rooms = useAllAdminRooms()
   const roomTypes = useQuery({
     queryKey: ['admin-room-types-all', { active: undefined }],
@@ -56,7 +56,7 @@ export function AnalyticsPage() {
     staleTime: CATALOG_STALE_TIME,
   })
 
-  if (!canReadAnalytics(user?.role)) {
+  if (!canReadAnalytics(user)) {
     return (
       <div className="max-w-xl space-y-3 border-t border-border py-10">
         <h2 className="font-serif text-[1.7rem] font-medium">Немає доступу</h2>

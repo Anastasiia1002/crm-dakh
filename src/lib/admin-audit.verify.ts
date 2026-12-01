@@ -13,7 +13,7 @@ function assert(condition: boolean, message: string) {
   if (!condition) throw new Error(message)
 }
 
-assert(canReadAudit('owner') && !canReadAudit('admin') && !canReadAudit('manager'), 'audit journal is owner-only')
+assert(canReadAudit('owner') && canReadAudit('admin') && canReadAudit('manager'), 'admin and manager can read the journal')
 assert(!canReadAudit('receptionist'), 'receptionist cannot read audit')
 assert(canExportAudit('owner') && !canExportAudit('admin') && !canExportAudit('manager'), 'export is owner only')
 assert(hasPermission('owner', 'audit.export'), 'owner catalog includes export')
@@ -52,8 +52,8 @@ assert(page.items[0]?.actor?.role === 'admin', 'backend role mapped')
 assert(page.items[0]?.description === 'Створено бронювання', 'ukrainian description kept')
 
 assert(usersPageTabsFor('owner').join() === 'users,invitations,audit', 'owner sees all users-page tabs')
-assert(usersPageTabsFor('admin').join() === 'users,invitations', 'admin has users without the journal')
-assert(usersPageTabsFor('manager').join() === 'users,invitations', 'manager has users without the journal')
+assert(usersPageTabsFor('admin').join() === 'users,invitations,audit', 'admin journal matches the backend')
+assert(usersPageTabsFor('manager').join() === 'users,invitations,audit', 'manager journal matches the backend')
 assert(usersPageTabsFor('receptionist').length === 0, 'receptionist has no users-page tabs')
 assert(parseUsersPageTab('audit', ['audit']) === 'audit', 'audit-only roles stay on the journal tab')
 assert(parseUsersPageTab('users', ['audit']) === 'audit', 'unauthorized tab falls back to an allowed tab')
@@ -100,5 +100,8 @@ assert(usersPage.includes('AuditLogPanel'), 'users page reuses the audit interfa
 assert(usersPage.includes('enabled: canAccess && tab === \'users\''), 'staff list is fetched only on the users tab')
 assert(usersPage.includes('useAdminInvitations(canAccess && tab === \'invitations\')'), 'invitations are fetched only on the invitations tab')
 assert(!usersPage.includes('Перейти до журналу дій'), 'users page teaser is gone')
+assert(usersPage.includes('useRoleAccess'), 'roles tab is part of the users page')
+assert(readFileSync(new URL('../api/role-access.ts', import.meta.url), 'utf8').includes('/api/admin/role-access'), 'role matrix uses the backend')
+assert(readFileSync(new URL('../pages/users/RoleAccessPanel.tsx', import.meta.url), 'utf8').includes('status === 404'), 'missing role-access endpoint hides the section')
 
 console.log('admin-audit.verify ok')

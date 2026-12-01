@@ -113,6 +113,14 @@ for (const role of ['receptionist'] as const) {
   assert(!showCalendarBlockButton(role), `${role} does not see block mutations`)
   assert(emptyNightIntent(role) === 'book', `${role} keeps one-click booking`)
 }
+assert(
+  showCalendarBlockButton({ role: 'receptionist', permissions: ['accommodations.availability'] }),
+  'a granted availability permission shows the block action',
+)
+assert(
+  !showCalendarBlockButton({ role: 'manager', permissions: [] }),
+  'an explicit empty permission set hides the block action',
+)
 assert(!showCalendarBlockButton(undefined), 'signed-out user has no block action')
 console.log('PASS: calendar block action follows SUPER_ADMIN, ADMIN, and MANAGER')
 

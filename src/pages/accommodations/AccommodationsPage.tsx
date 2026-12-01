@@ -196,7 +196,7 @@ function UnitSection({
   onPageChange: (page: number) => void
 }) {
   const { user } = useAuth()
-  const canWrite = canManageAccommodations(user?.role)
+  const canWrite = canManageAccommodations(user)
   const [blocking, setBlocking] = useState<Accommodation | null>(null)
   const [inspecting, setInspecting] = useState<{ room: Accommodation; block: Block } | null>(null)
   const [pendingDelete, setPendingDelete] = useState<{ room: Accommodation; block: Block } | null>(null)

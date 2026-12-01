@@ -1,4 +1,5 @@
 import { unitDisplayLabel } from '@/lib/accommodation-labels'
+import { hasPermission, type AccessSubject } from '@/lib/permissions'
 import { formatMoneyAmount } from '@/lib/format'
 import { normalizeServiceSelections, type AdminServiceSelection } from '@/lib/admin-services'
 import type {
@@ -130,8 +131,8 @@ export function canEditAdminBookingProfile(status: BookingStatus) {
   return canEditAdminBookingCommercial(status) || status === 'CHECKED_IN'
 }
 
-export function canReassignAdminBookingRoom(role: UserRole | undefined) {
-  return role === 'owner' || role === 'admin' || role === 'manager'
+export function canReassignAdminBookingRoom(subject: AccessSubject) {
+  return hasPermission(subject, 'bookings.reassign')
 }
 
 export function adminBookingStatusActions(status: BookingStatus): AdminBookingStatusAction[] {

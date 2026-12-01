@@ -59,7 +59,7 @@ export function CurrentPricesCalendar({
   onEditPrices: () => void
 }) {
   const { user } = useAuth()
-  const canWrite = canManageRates(user?.role)
+  const canWrite = canManageRates(user)
   const [editing, setEditing] = useState<{ roomId: string; unitName: string; night: CurrentPriceNight } | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const nightCount = inclusiveNightCount(firstNight, lastNight)

@@ -29,7 +29,7 @@ export function BlockDetailsDialog({
   onOpenChange: (open: boolean) => void
 }) {
   const { user } = useAuth()
-  const canWrite = canManageRoomAvailability(user?.role)
+  const canWrite = canManageRoomAvailability(user)
   const removeBlock = useDeleteAdminRoomBlock()
   const [confirming, setConfirming] = useState(false)
 
