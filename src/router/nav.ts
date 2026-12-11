@@ -5,6 +5,7 @@ import {
   ConciergeBell,
   ContactRound,
   House,
+  MessageSquare,
   NotebookPen,
   Settings,
   Tags,
@@ -24,6 +25,7 @@ export const primaryNav: NavItem[] = [
   { to: '/admin', label: 'Огляд', icon: House, end: true },
   { to: '/admin/analytics', label: 'Аналітика', icon: BarChart3 },
   { to: '/admin/bookings', label: 'Бронювання', icon: NotebookPen },
+  { to: '/admin/inquiries', label: 'Запити', icon: MessageSquare },
   { to: '/admin/calendar', label: 'Шахматка', icon: CalendarDays },
   { to: '/admin/guests', label: 'Клієнти', icon: ContactRound },
   { to: '/admin/accommodations', label: 'Номери та будиночки', icon: BedDouble },
@@ -41,6 +43,7 @@ export function titleForPath(pathname: string) {
   if (pathname === '/admin/bookings/new') return 'Нове бронювання'
   if (/^\/admin\/bookings\/[^/]+\/edit$/.test(pathname)) return 'Редагування бронювання'
   if (pathname.startsWith('/admin/bookings/')) return 'Бронювання'
+  if (pathname.startsWith('/admin/inquiries/')) return 'Запит'
   if (pathname === '/admin/profile') return 'Мій профіль'
   if (pathname.startsWith('/admin/guests/')) return 'Клієнт'
   const item = [...primaryNav, ...secondaryNav].find((entry) =>

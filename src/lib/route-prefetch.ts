@@ -1,6 +1,7 @@
 const loaders: Record<string, () => Promise<unknown>> = {
   '/admin': () => import('@/pages/dashboard/DashboardPage'),
   '/admin/bookings': () => import('@/pages/bookings/BookingsPage'),
+  '/admin/inquiries': () => import('@/pages/inquiries/InquiriesPage'),
   '/admin/calendar': () => import('@/pages/calendar/CalendarPage'),
   '/admin/guests': () => import('@/pages/guests/GuestsPage'),
   '/admin/accommodations': () => import('@/pages/accommodations/AccommodationsPage'),

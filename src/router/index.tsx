@@ -11,6 +11,8 @@ import { SLOW_AUTH_MS } from '@/lib/session-policy'
 const DashboardPage = lazy(async () => ({ default: (await import('@/pages/dashboard/DashboardPage')).DashboardPage }))
 const AnalyticsPage = lazy(async () => ({ default: (await import('@/pages/analytics/AnalyticsPage')).AnalyticsPage }))
 const BookingsPage = lazy(async () => ({ default: (await import('@/pages/bookings/BookingsPage')).BookingsPage }))
+const InquiriesPage = lazy(async () => ({ default: (await import('@/pages/inquiries/InquiriesPage')).InquiriesPage }))
+const InquiryDetailPage = lazy(async () => ({ default: (await import('@/pages/inquiries/InquiryDetailPage')).InquiryDetailPage }))
 const BookingFormPage = lazy(async () => ({ default: (await import('@/pages/bookings/BookingFormPage')).BookingFormPage }))
 const BookingDetailPage = lazy(async () => ({ default: (await import('@/pages/bookings/BookingDetailPage')).BookingDetailPage }))
 const CalendarPage = lazy(async () => ({ default: (await import('@/pages/calendar/CalendarPage')).CalendarPage }))
@@ -75,6 +77,8 @@ export const router = createBrowserRouter(
         { path: 'bookings/new', element: <BookingFormPage /> },
         { path: 'bookings/:id', element: <BookingDetailPage /> },
         { path: 'bookings/:id/edit', element: <BookingFormPage /> },
+        { path: 'inquiries', element: <InquiriesPage /> },
+        { path: 'inquiries/:id', element: <InquiryDetailPage /> },
         { path: 'calendar', element: <CalendarPage /> },
         { path: 'guests', element: <GuestsPage /> },
         { path: 'guests/:id', element: <GuestPage /> },
