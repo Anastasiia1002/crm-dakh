@@ -25,6 +25,8 @@ export function BookingDetailActions({
   onCheckOut,
   onNoShow,
   onCancel,
+  confirmLabel,
+  cancelLabel,
 }: {
   editTo: string
   canEdit: boolean
@@ -42,6 +44,8 @@ export function BookingDetailActions({
   onCheckOut: () => void
   onNoShow: () => void
   onCancel: () => void
+  confirmLabel?: string
+  cancelLabel?: string
 }) {
   const primary = bookingDetailPrimaryAction(actions)
   const overflow = bookingDetailOverflowActions(actions)
@@ -60,7 +64,7 @@ export function BookingDetailActions({
           onClick={onConfirm}
         >
           <Check className="size-4 shrink-0" aria-hidden />
-          Підтвердити
+          {confirmLabel ?? 'Підтвердити'}
         </Button>
       ) : null}
       {primary === 'check-in' ? (
@@ -144,7 +148,7 @@ export function BookingDetailActions({
                 onClick={onCancel}
               >
                 <XCircle className="size-4 shrink-0" aria-hidden />
-                Скасувати бронювання
+                {cancelLabel ?? 'Скасувати бронювання'}
               </OverflowButton>
             ) : null}
           </div>

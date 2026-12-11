@@ -35,6 +35,7 @@ import {
   percentExceedsHundred,
 } from '@/lib/format'
 import { canManageRates } from '@/lib/roles'
+import { readableReservationMinutes } from '@/lib/reservation-hold'
 import type { CancellationPolicy, HotelBookingSettings, HotelBookingSettingsUpdate, HotelSettings, HotelSettingsUpdate } from '@/types'
 
 const timeField = z
@@ -92,6 +93,11 @@ const bookingSchema = z
     allowSameDayBooking: z.boolean(),
     allowCancellation: z.boolean(),
     cancellationHours: optionalInt(0, 'Має бути цілим числом від 0 або порожнім'),
+    instagramReservationMinutes: z.string().refine((value) => {
+      const trimmed = value.trim()
+      if (!trimmed) return true
+      return /^\d+$/.test(trimmed) && Number(trimmed) >= 1 && Number(trimmed) <= 10080
+    }, 'Вкажіть ціле число хвилин від 1 до 10080 або залиште порожнім'),
   })
   .superRefine((value, ctx) => {
     const maxStay = blankToNull(value.defaultMaxStay)
@@ -356,8 +362,12 @@ function BookingSettingsForm({ settings, canEdit }: { settings: HotelBookingSett
       allowSameDayBooking: settings.allowSameDayBooking,
       allowCancellation: settings.allowCancellation,
       cancellationHours: settings.cancellationHours === null ? '' : String(settings.cancellationHours),
+      instagramReservationMinutes:
+        settings.instagramReservationMinutes == null ? '' : String(settings.instagramReservationMinutes),
     },
   })
+  const reservationMinutes = form.watch('instagramReservationMinutes')
+  const reservationReadable = readableReservationMinutes(reservationMinutes)
 
   return (
     <section className="rounded-md border border-border bg-surface px-4 py-4">
@@ -403,6 +413,31 @@ function BookingSettingsForm({ settings, canEdit }: { settings: HotelBookingSett
         <Field label="Годин на скасування" hint="Порожнє — без обмеження" error={form.formState.errors.cancellationHours?.message}>
           <Input type="number" min={0} disabled={!canEdit} {...form.register('cancellationHours')} />
         </Field>
+        <div className="sm:col-span-2">
+          <Field
+            label="Час резервування бронювання з Instagram"
+            error={form.formState.errors.instagramReservationMinutes?.message}
+          >
+            <Input
+              type="number"
+              min={1}
+              max={10080}
+              inputMode="numeric"
+              disabled={!canEdit}
+              {...form.register('instagramReservationMinutes')}
+            />
+          </Field>
+          <p className="mt-1.5 text-xs text-muted-foreground">
+            {reservationReadable
+              ? `Тривалість: ${reservationReadable}.`
+              : reservationMinutes.trim()
+                ? 'Вкажіть ціле число хвилин від 1 до 10080.'
+                : 'Порожнє поле вимикає створення нових резервів. Тривалість задається в хвилинах.'}
+          </p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            На цей час помешкання недоступне для інших бронювань. Якщо адміністратор не підтвердить бронювання, резерв буде знято автоматично.
+          </p>
+        </div>
         {canEdit ? (
           <div className="sm:col-span-2 flex items-center justify-between gap-3 border-t border-border pt-4">
             <p className="text-xs text-muted-foreground">Зберігає лише цей розділ.</p>
@@ -489,6 +524,13 @@ function bookingPatch(current: HotelBookingSettings, values: BookingFormValues):
   if (values.allowSameDayBooking !== current.allowSameDayBooking) patch.allowSameDayBooking = values.allowSameDayBooking
   if (values.allowCancellation !== current.allowCancellation) patch.allowCancellation = values.allowCancellation
   if (cancellationHours !== current.cancellationHours) patch.cancellationHours = cancellationHours
+  const instagramReservationMinutes = blankToNull(values.instagramReservationMinutes)
+  const durationKnown = Object.prototype.hasOwnProperty.call(current, 'instagramReservationMinutes')
+  if (durationKnown && instagramReservationMinutes !== current.instagramReservationMinutes) {
+    patch.instagramReservationMinutes = instagramReservationMinutes
+  } else if (!durationKnown && instagramReservationMinutes !== null) {
+    patch.instagramReservationMinutes = instagramReservationMinutes
+  }
   return Object.keys(patch).length > 0 ? patch : null
 }
 

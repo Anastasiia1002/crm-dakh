@@ -10,6 +10,7 @@ import {
   listAdminBookings,
   noShowAdminBooking,
   quoteAdminBooking,
+  releaseAdminReservation,
   updateAdminBooking,
 } from '@/api/admin-bookings'
 import {
@@ -130,13 +131,14 @@ export function useAdminBookingStatus(id: string) {
   const invalidate = useInvalidateAdminMutations()
   return useMutation({
     mutationFn: async (input: {
-      action: 'confirm' | 'check-in' | 'check-out' | 'no-show' | 'cancel'
+      action: 'confirm' | 'check-in' | 'check-out' | 'no-show' | 'cancel' | 'release'
       cancel?: AdminBookingCancelInput
     }) => {
       if (input.action === 'confirm') return confirmAdminBooking(id)
       if (input.action === 'check-in') return checkInAdminBooking(id)
       if (input.action === 'check-out') return checkOutAdminBooking(id)
       if (input.action === 'no-show') return noShowAdminBooking(id)
+      if (input.action === 'release') return releaseAdminReservation(id)
       return cancelAdminBooking(id, input.cancel ?? {})
     },
     onSuccess: invalidate,

@@ -1,5 +1,6 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { BookingStatusBadge } from '@/components/bookings/BookingStatusBadge'
+import { temporaryReservationNote } from '@/lib/reservation-hold'
 import { EmptyState } from '@/components/ui/states'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import {
@@ -93,6 +94,11 @@ export function AdminBookingTable({
                 <TableCell className="tabular-nums whitespace-nowrap">{formatDate(booking.checkOut)}</TableCell>
                 <TableCell>
                   <BookingStatusBadge status={booking.status} />
+                  {temporaryReservationNote(booking.reservationExpiresAt, booking.status) ? (
+                    <p className="mt-1 max-w-40 text-[11px] text-muted-foreground">
+                      {temporaryReservationNote(booking.reservationExpiresAt, booking.status)}
+                    </p>
+                  ) : null}
                 </TableCell>
                 <TableCell className="text-right tabular-nums whitespace-nowrap">
                   <div>{formatAdminBookingMoney(booking.totalAmount, booking.currency)}</div>
@@ -123,6 +129,11 @@ export function AdminBookingTable({
               <MobileCardBadges>
                 <BookingStatusBadge status={booking.status} />
               </MobileCardBadges>
+              {temporaryReservationNote(booking.reservationExpiresAt, booking.status) ? (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {temporaryReservationNote(booking.reservationExpiresAt, booking.status)}
+                </p>
+              ) : null}
               <Link
                 to={`/admin/bookings/${booking.id}`}
                 className={`${mobileCardControlClass} mt-1.5 block no-underline hover:no-underline`}

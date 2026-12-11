@@ -5,6 +5,7 @@ export type BookingStatus =
   | 'CHECKED_OUT'
   | 'CANCELLED'
   | 'NO_SHOW'
+  | 'EXPIRED'
 
 export type BookingSource = 'website' | 'phone' | 'walk_in' | 'admin' | 'partner'
 
@@ -871,6 +872,8 @@ export type HotelBookingSettings = {
   allowSameDayBooking: boolean
   allowCancellation: boolean
   cancellationHours: number | null
+  /** Minutes a new Instagram reservation holds inventory. Null disables new reservations. */
+  instagramReservationMinutes: number | null
   createdAt: string
   updatedAt: string
 }
@@ -883,6 +886,7 @@ export type HotelBookingSettingsUpdate = {
   allowSameDayBooking?: boolean
   allowCancellation?: boolean
   cancellationHours?: number | null
+  instagramReservationMinutes?: number | null
 }
 
 export type BookingFilters = {
@@ -1014,7 +1018,7 @@ export type AdminCalendarQuery = {
 }
 
 /** Backend admin booking list source enum. */
-export type AdminBookingSource = 'WEBSITE' | 'ADMIN' | 'PHONE' | 'EMAIL' | 'OTHER'
+export type AdminBookingSource = 'WEBSITE' | 'ADMIN' | 'PHONE' | 'EMAIL' | 'OTHER' | 'INSTAGRAM'
 
 export type AdminBookingGuest = {
   id: string
@@ -1045,6 +1049,8 @@ export type AdminBookingListItem = {
   guestCount: number
   promoCodeId: string | null
   createdAt: string
+  /** Set only for an explicit temporary reservation. Ordinary pending bookings leave this empty. */
+  reservationExpiresAt?: string | null
   /** Present once the booking list includes the stored cancellation time. */
   cancelledAt?: string | null
   /** Staff-confirmed checkout instant. Never inferred from updatedAt. */
@@ -1259,6 +1265,7 @@ export type ChessboardBookingBar = {
   endDate: string
   status: BookingStatus | 'UNKNOWN'
   label: string
+  reservationExpiresAt?: string | null
   metadataMissing: boolean
 }
 

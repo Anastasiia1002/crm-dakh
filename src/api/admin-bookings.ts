@@ -128,6 +128,10 @@ export async function confirmAdminBooking(id: string): Promise<AdminBookingDetai
   return apiRequest(`/api/admin/bookings/${id}/confirm`, { method: 'POST' })
 }
 
+export async function releaseAdminReservation(id: string): Promise<AdminBookingDetail> {
+  return apiRequest(`/api/admin/bookings/${id}/release-reservation`, { method: 'POST' })
+}
+
 export async function checkInAdminBooking(id: string): Promise<AdminBookingDetail> {
   return apiRequest(`/api/admin/bookings/${id}/check-in`, { method: 'POST' })
 }
