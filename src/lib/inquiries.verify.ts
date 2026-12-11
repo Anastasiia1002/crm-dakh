@@ -1,0 +1,55 @@
+/**
+ * Instagram inquiries stay out of booking analytics.
+ * Run: npx --yes tsx src/lib/inquiries.verify.ts
+ */
+import { readFileSync } from 'node:fs'
+import { availabilityNote, parseInquiry, parseInquiryPage } from './inquiries'
+import { inquirySourceLabel, inquiryStatusLabel } from './labels'
+
+function assert(condition: boolean, message: string) {
+  if (!condition) throw new Error(message)
+}
+
+const inquiry = {
+  id: '11111111-1111-4111-8111-111111111111',
+  status: 'OPEN',
+  source: 'INSTAGRAM',
+  externalId: 'ig-submission-1',
+  unitId: '22222222-2222-4222-8222-222222222222',
+  unitName: 'Кімната 2',
+  checkin: '2027-01-10',
+  checkout: '2027-01-12',
+  adults: 2,
+  children: 0,
+  guest: { name: 'Олена', phone: '+380671110000', email: null },
+  comment: 'тиша',
+  requestedUnitAvailable: false,
+  bookingCreated: false,
+  createdAt: '2027-01-01T00:00:00Z',
+}
+
+const page = parseInquiryPage({
+  items: [inquiry],
+  pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+})
+assert(page.items[0]?.bookingCreated === false, 'an inquiry is not a booking')
+assert(page.items[0]?.status === 'OPEN', 'inquiry status stays OPEN')
+assert(inquirySourceLabel.INSTAGRAM === 'Instagram', 'Instagram label')
+assert(inquiryStatusLabel.OPEN === 'Відкритий', 'open label')
+assert(availabilityNote(false) === 'На момент запиту номер був зайнятий', 'occupied request stays an inquiry')
+console.log('PASS: instagram inquiry is not a confirmed booking')
+
+let rejected = false
+try {
+  parseInquiry({ ...inquiry, status: 'CONFIRMED', bookingCreated: true })
+} catch {
+  rejected = true
+}
+assert(rejected, 'a confirmed booking payload is not an inquiry')
+console.log('PASS: confirmed booking payload rejected')
+
+const analytics = readFileSync(new URL('./../api/admin-analytics.ts', import.meta.url), 'utf8')
+const bookingsPage = readFileSync(new URL('./../pages/bookings/BookingsPage.tsx', import.meta.url), 'utf8')
+assert(!analytics.includes('inquiries'), 'analytics does not read inquiries')
+assert(!bookingsPage.includes('INSTAGRAM'), 'booking list does not label inquiries as bookings')
+console.log('PASS: inquiries stay out of booking analytics')

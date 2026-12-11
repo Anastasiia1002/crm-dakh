@@ -32,6 +32,15 @@ export const bookingSourceLabel: Record<BookingSource, string> = {
 }
 
 /** Backend BookingSource labels for admin bookings API. */
+export const inquirySourceLabel = {
+  INSTAGRAM: 'Instagram',
+} as const
+
+export const inquiryStatusLabel = {
+  OPEN: 'Відкритий',
+  CLOSED: 'Закритий',
+} as const
+
 export const adminBookingSourceLabel: Record<AdminBookingSource, string> = {
   WEBSITE: 'Сайт',
   ADMIN: 'Адмінпанель',
