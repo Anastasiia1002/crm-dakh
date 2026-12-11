@@ -4,6 +4,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { adminBookingRef, adminGuestName } from '@/lib/admin-booking-view'
 import { formatDate } from '@/lib/format'
 import { bookingStatusLabel } from '@/lib/labels'
+import { temporaryReservationNote } from '@/lib/reservation-hold'
 import type { AdminBookingListItem } from '@/types'
 
 export type ChessboardStayPeek = {
@@ -65,6 +66,12 @@ export function ChessboardStayDialog({
             <dt className="text-muted-foreground">Статус</dt>
             <dd>{status}</dd>
           </div>
+          {booking && temporaryReservationNote(booking.reservationExpiresAt, booking.status) ? (
+            <div>
+              <dt className="text-muted-foreground">Резерв</dt>
+              <dd>{temporaryReservationNote(booking.reservationExpiresAt, booking.status)}</dd>
+            </div>
+          ) : null}
         </dl>
         <DialogFooter>
           <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>

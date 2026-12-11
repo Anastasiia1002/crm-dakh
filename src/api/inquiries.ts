@@ -14,6 +14,15 @@ export async function getInquiry(id: string, signal?: AbortSignal): Promise<Inqu
   return parseInquiry(body)
 }
 
+export async function createInquiryReservation(id: string): Promise<{ id: string }> {
+  const body = await apiRequest<unknown>(`${inquiryPath(id)}/reservation`, { method: 'POST' })
+  const record = body && typeof body === 'object' ? (body as { id?: unknown }) : {}
+  if (typeof record.id !== 'string' || record.id.length === 0) {
+    throw new Error('Відповідь бронювання неповна')
+  }
+  return { id: record.id }
+}
+
 export async function updateInquiryStatus(id: string, status: InquiryStatus): Promise<Inquiry> {
   const body = await apiRequest<unknown>(inquiryPath(id), { method: 'PATCH', body: { status } })
   return parseInquiry(body)

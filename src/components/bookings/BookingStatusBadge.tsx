@@ -9,6 +9,7 @@ const tone: Record<BookingStatus, 'pending' | 'confirmed' | 'checkedIn' | 'check
   CHECKED_OUT: 'checkedOut',
   CANCELLED: 'cancelled',
   NO_SHOW: 'noShow',
+  EXPIRED: 'cancelled',
 }
 
 export function BookingStatusBadge({ status }: { status: BookingStatus }) {
