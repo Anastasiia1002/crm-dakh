@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { Logo } from '@/components/brand/Logo'
 import { useAuth } from '@/hooks/useAuth'
+import { hasPermission } from '@/lib/permissions'
 import { canReadAnalytics } from '@/lib/roles'
 import { canAccessUsersPage } from '@/lib/users-page-tabs'
 import { prefetchAdminRoute } from '@/lib/route-prefetch'
@@ -40,9 +41,11 @@ function NavGroup({ items, onNavigate }: { items: NavItem[]; onNavigate?: () => 
 
 export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth()
-  const primaryItems = canReadAnalytics(user)
-    ? primaryNav
-    : primaryNav.filter((item) => item.to !== '/admin/analytics')
+  const primaryItems = primaryNav.filter((item) => {
+    if (item.to === '/admin/analytics') return canReadAnalytics(user)
+    if (item.to === '/admin/reviews/settings') return hasPermission(user, 'reviews.read')
+    return true
+  })
   const secondaryItems = secondaryNav.filter((item) => {
     if (item.to === '/admin/users') return canAccessUsersPage(user)
     return true

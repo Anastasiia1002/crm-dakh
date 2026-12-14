@@ -41,6 +41,10 @@ export type Permission =
   | 'notices.read'
   | 'audit.read'
   | 'audit.export'
+  | 'reviews.read'
+  | 'reviews.moderate'
+  | 'reviews.invitations.read'
+  | 'reviews.invitations.manage'
 
 const STAFF_OPERATIONS: Permission[] = [
   'bookings.read',
@@ -57,6 +61,8 @@ const STAFF_OPERATIONS: Permission[] = [
   'settings.read',
   'dashboard.read',
   'notices.read',
+  'reviews.read',
+  'reviews.invitations.read',
 ]
 
 const ALL: Permission[] = [
@@ -106,6 +112,8 @@ export const ROLE_PERMISSIONS: Record<UserRole, readonly Permission[]> = {
     'users.invite',
     'users.deactivate',
     'audit.read',
+    'reviews.moderate',
+    'reviews.invitations.manage',
   ],
   receptionist: STAFF_OPERATIONS,
 }

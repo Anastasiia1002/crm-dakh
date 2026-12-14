@@ -24,6 +24,7 @@ const RatesPage = lazy(async () => ({ default: (await import('@/pages/rates/Rate
 const ServicesPage = lazy(async () => ({ default: (await import('@/pages/services/ServicesPage')).ServicesPage }))
 const PromoCodesPage = lazy(async () => ({ default: (await import('@/pages/promo-codes/PromoCodesPage')).PromoCodesPage }))
 const SettingsPage = lazy(async () => ({ default: (await import('@/pages/settings/SettingsPage')).SettingsPage }))
+const ReviewSettingsPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewSettingsPage')).ReviewSettingsPage }))
 const UsersPage = lazy(async () => ({ default: (await import('@/pages/users/UsersPage')).UsersPage }))
 const AuditPage = lazy(async () => ({ default: (await import('@/pages/audit/AuditPage')).AuditPage }))
 const ProfilePage = lazy(async () => ({ default: (await import('@/pages/users/ProfilePage')).ProfilePage }))
@@ -89,12 +90,25 @@ export const router = createBrowserRouter(
         { path: 'services', element: <ServicesPage /> },
         { path: 'promo-codes', element: <PromoCodesPage /> },
         { path: 'settings', element: <SettingsPage /> },
+        { path: 'reviews', element: <Navigate to="/admin/reviews/settings" replace /> },
+        { path: 'reviews/settings', element: <ReviewSettingsPage /> },
         { path: 'users', element: <UsersPage /> },
         { path: 'audit', element: <AuditPage /> },
         { path: 'profile', element: <ProfilePage /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },
+    ...(import.meta.env.DEV
+      ? [
+          {
+            path: '/preview/review-settings',
+            lazy: async () => {
+              const module = await import('@/pages/reviews/ReviewSettingsPreview')
+              return { Component: module.ReviewSettingsPreview }
+            },
+          },
+        ]
+      : []),
     { path: '/', element: <Navigate to="/admin" replace /> },
     { path: '*', element: <Navigate to="/admin" replace /> },
       ],
