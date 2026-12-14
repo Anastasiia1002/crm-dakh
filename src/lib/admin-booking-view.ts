@@ -26,6 +26,7 @@ const STATUS_ACTIONS: Record<BookingStatus, readonly AdminBookingStatusAction[]>
   CHECKED_OUT: [],
   CANCELLED: [],
   NO_SHOW: [],
+  EXPIRED: [],
 }
 
 /** Short display id — backend has no booking number field. */
@@ -57,7 +58,7 @@ export function formatAdminBookingMoney(amount: string | null, currency: string)
 }
 
 export function isAdminBookingTerminal(status: AdminBookingListItem['status']) {
-  return status === 'CHECKED_OUT' || status === 'CANCELLED' || status === 'NO_SHOW'
+  return status === 'CHECKED_OUT' || status === 'CANCELLED' || status === 'NO_SHOW' || status === 'EXPIRED'
 }
 
 /**

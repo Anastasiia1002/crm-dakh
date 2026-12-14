@@ -33,6 +33,13 @@ const page = parseInquiryPage({
   pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
 })
 assert(page.items[0]?.bookingCreated === false, 'an inquiry is not a booking')
+assert(page.items[0]?.bookingId === null, 'an inquiry has no reservation until staff create one')
+const linked = parseInquiry({
+  ...inquiry,
+  bookingCreated: true,
+  bookingId: '33333333-3333-4333-8333-333333333333',
+})
+assert(linked.bookingCreated === true && linked.bookingId?.endsWith('333333333333'), 'staff reservation stays linked')
 assert(page.items[0]?.status === 'OPEN', 'inquiry status stays OPEN')
 assert(inquirySourceLabel.INSTAGRAM === 'Instagram', 'Instagram label')
 assert(inquiryStatusLabel.OPEN === 'Відкритий', 'open label')

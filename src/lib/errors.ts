@@ -26,6 +26,9 @@ export function errorMessage(error: unknown) {
       if (error.code === 'ROOM_UNAVAILABLE') {
         return 'Номер недоступний на вибрані дати.'
       }
+      if (error.code === 'RESERVATION_EXPIRED') {
+        return 'Резерв закінчився. Потрібна нова перевірка доступності.'
+      }
       if (error.code === 'CANCELLATION_NOT_ALLOWED') {
         return 'Скасування недоступне для цього бронювання.'
       }

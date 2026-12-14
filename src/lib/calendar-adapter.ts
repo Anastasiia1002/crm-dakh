@@ -1,4 +1,5 @@
 import { chessboardRoomLabel, COTTAGE_KIND_GROUP_LABEL, ROOM_KIND_GROUP_LABEL } from '@/lib/accommodation-labels'
+import { temporaryReservationNote } from '@/lib/reservation-hold'
 import { addCalendarDays } from '@/lib/dates'
 import type {
   AdminBookingListItem,
@@ -96,7 +97,8 @@ export function buildChessboardModel(input: {
           startDate: span.startDate,
           endDate: span.endDate,
           status: resolveBarStatus(bookingMeta),
-          label: bookingMeta ? guestLabel(bookingMeta) : 'Бронювання',
+          label: barLabel(bookingMeta),
+          reservationExpiresAt: bookingMeta?.reservationExpiresAt ?? null,
           metadataMissing: !bookingMeta || !roomAssigned,
         })
       }
@@ -221,6 +223,12 @@ export function stitchAdminSpans(nights: AdminCalendarNight[]): Span[] {
 function resolveBarStatus(meta?: AdminBookingListItem): BookingStatus | 'UNKNOWN' {
   if (meta) return meta.status
   return 'UNKNOWN'
+}
+
+function barLabel(booking: AdminBookingListItem | undefined) {
+  if (!booking) return 'Бронювання'
+  const note = temporaryReservationNote(booking.reservationExpiresAt, booking.status)
+  return note ? `${guestLabel(booking)} · ${note}` : guestLabel(booking)
 }
 
 function guestLabel(booking: AdminBookingListItem) {

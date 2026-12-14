@@ -21,7 +21,8 @@ export type Inquiry = {
   guest: InquiryGuest
   comment: string | null
   requestedUnitAvailable: boolean | null
-  bookingCreated: false
+  bookingCreated: boolean
+  bookingId: string | null
   createdAt: string
 }
 
@@ -61,8 +62,8 @@ export function parseInquiry(body: unknown): Inquiry {
   const guest = objectOf(record.guest)
   const status = record.status
   const source = record.source
-  if (record.bookingCreated !== false) {
-    throw new Error('Запит не може бути підтвердженим бронюванням')
+  if (typeof record.bookingCreated !== 'boolean') {
+    throw new Error('Відповідь запиту неповна')
   }
   if (source !== 'INSTAGRAM' || (status !== 'OPEN' && status !== 'CLOSED') || !STATUSES.has(status)) {
     throw new Error('Невідоме джерело або статус запиту')
@@ -96,7 +97,8 @@ export function parseInquiry(body: unknown): Inquiry {
     },
     comment: nullableString(record.comment),
     requestedUnitAvailable: availabilityFlag(record.requestedUnitAvailable),
-    bookingCreated: false,
+    bookingCreated: record.bookingCreated,
+    bookingId: nullableString(record.bookingId),
     createdAt,
   }
 }

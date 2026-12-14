@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { LoadingState } from '@/components/ui/states'
 import { useAuth } from '@/hooks/useAuth'
-import { useInquiry, useUpdateInquiryStatus } from '@/hooks/useInquiries'
+import { useCreateInquiryReservation, useInquiry, useUpdateInquiryStatus } from '@/hooks/useInquiries'
 import { errorMessage } from '@/lib/errors'
 import { availabilityNote } from '@/lib/inquiries'
 import { inquirySourceLabel, inquiryStatusLabel } from '@/lib/labels'
@@ -15,6 +15,7 @@ export function InquiryDetailPage() {
   const { user } = useAuth()
   const query = useInquiry(id)
   const update = useUpdateInquiryStatus(id)
+  const reserve = useCreateInquiryReservation(id)
   const canUpdate = hasPermission(user, 'bookings.update')
   const inquiry = query.data
 
@@ -36,7 +37,13 @@ export function InquiryDetailPage() {
           <div className="flex flex-wrap items-center gap-2">
             <Badge tone="neutral">{inquirySourceLabel[inquiry.source]}</Badge>
             <Badge tone={inquiry.status === 'OPEN' ? 'pending' : 'neutral'}>{inquiryStatusLabel[inquiry.status]}</Badge>
-            <span className="text-sm text-muted-foreground">Бронювання не створено</span>
+            {inquiry.bookingId ? (
+              <Link className="text-sm underline-offset-4 hover:underline" to={`/admin/bookings/${inquiry.bookingId}`}>
+                Попереднє бронювання
+              </Link>
+            ) : (
+              <span className="text-sm text-muted-foreground">Бронювання не створено</span>
+            )}
           </div>
           <dl className="grid gap-3 sm:grid-cols-2">
             <Field label="Гість" value={inquiry.guest.name} />
@@ -52,15 +59,31 @@ export function InquiryDetailPage() {
           {inquiry.comment ? <p className="text-sm text-muted-foreground">{inquiry.comment}</p> : null}
           {update.isError ? <p className="text-sm text-destructive">{errorMessage(update.error)}</p> : null}
           {canUpdate ? (
-            <Button
-              type="button"
-              variant="outline"
-              loading={update.isPending}
-              onClick={() => update.mutate(inquiry.status === 'OPEN' ? 'CLOSED' : 'OPEN')}
-            >
-              {inquiry.status === 'OPEN' ? 'Закрити запит' : 'Відкрити знову'}
-            </Button>
+            <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+              {inquiry.bookingId ? null : (
+                <Button
+                  type="button"
+                  loading={reserve.isPending}
+                  disabled={!inquiry.unitId || reserve.isPending}
+                  onClick={() => reserve.mutate()}
+                >
+                  Створити попереднє бронювання
+                </Button>
+              )}
+              <Button
+                type="button"
+                variant="outline"
+                loading={update.isPending}
+                onClick={() => update.mutate(inquiry.status === 'OPEN' ? 'CLOSED' : 'OPEN')}
+              >
+                {inquiry.status === 'OPEN' ? 'Закрити запит' : 'Відкрити знову'}
+              </Button>
+            </div>
           ) : null}
+          {!inquiry.unitId && !inquiry.bookingId ? (
+            <p className="text-xs text-muted-foreground">Щоб створити резерв, у запиті має бути конкретний номер.</p>
+          ) : null}
+          {reserve.isError ? <p className="text-sm text-destructive">{errorMessage(reserve.error)}</p> : null}
         </div>
       ) : null}
     </div>

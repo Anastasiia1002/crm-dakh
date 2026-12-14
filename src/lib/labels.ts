@@ -21,6 +21,7 @@ export const bookingStatusLabel: Record<BookingStatus, string> = {
   CHECKED_OUT: 'Виселено',
   CANCELLED: 'Скасовано',
   NO_SHOW: 'Не заїхав',
+  EXPIRED: 'Резерв закінчився',
 }
 
 export const bookingSourceLabel: Record<BookingSource, string> = {
@@ -47,6 +48,7 @@ export const adminBookingSourceLabel: Record<AdminBookingSource, string> = {
   PHONE: 'Телефон',
   EMAIL: 'Email',
   OTHER: 'Інше',
+  INSTAGRAM: 'Instagram',
 }
 
 export const paymentStatusLabel: Record<PaymentStatus, string> = {

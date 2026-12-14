@@ -32,6 +32,7 @@ import {
 import { createSubmitLock } from '@/lib/booking-form'
 import { classifyMutationFailure, type MutationKind, type MutationPhase } from '@/lib/mutation-action'
 import { bookingStatusDialog } from '@/lib/booking-detail-actions'
+import { temporaryReservationExpired, temporaryReservationNote } from '@/lib/reservation-hold'
 import {
   bookingStayNightCopy,
   bookingWorkspaceHasCancellation,
@@ -109,9 +110,12 @@ export function BookingDetailPage() {
 
   const booking = bookingQuery.data
   const price = booking.price
-  const actions = adminBookingStatusActions(booking.status).filter(
-    (action) => action !== 'cancel' || canCancelBookings(user),
-  )
+  const holdNote = temporaryReservationNote(booking.reservationExpiresAt, booking.status)
+  const holdExpired = temporaryReservationExpired(booking.reservationExpiresAt, booking.status)
+  const temporaryHold = Boolean(booking.reservationExpiresAt) && booking.status === 'PENDING'
+  const actions = adminBookingStatusActions(booking.status)
+    .filter((action) => action !== 'cancel' || canCancelBookings(user))
+    .filter((action) => !(holdExpired && action === 'confirm'))
   const closed = isAdminBookingTerminal(booking.status)
   const canEdit = canEditAdminBookingProfile(booking.status)
   const canMove = canEditAdminBookingCommercial(booking.status) && canReassignAdminBookingRoom(user)
@@ -125,7 +129,7 @@ export function BookingDetailPage() {
     setPhase('submitting')
     try {
       await statusMutation.mutateAsync({
-        action,
+        action: temporaryHold && action === 'cancel' ? 'release' : action,
         cancel: cancellationReason ? { cancellationReason } : undefined,
       })
       setPhase('idle')
@@ -172,6 +176,12 @@ export function BookingDetailPage() {
               </p>
               <BookingStatusBadge status={booking.status} />
             </div>
+            {holdNote ? <p className="text-sm text-muted-foreground">{holdNote}</p> : null}
+            {holdExpired ? (
+              <p className="text-sm text-muted-foreground">
+                Прострочений резерв не підтверджується. Потрібна нова перевірка наявності і нове бронювання.
+              </p>
+            ) : null}
             <h1 className="font-serif text-2xl leading-tight font-medium md:text-[1.75rem]">
               {adminGuestName(booking.guest)}
             </h1>
@@ -193,6 +203,8 @@ export function BookingDetailPage() {
             onCheckOut={() => setConfirm('check-out')}
             onNoShow={() => setConfirm('no-show')}
             onCancel={() => setCancelOpen(true)}
+            confirmLabel={temporaryHold ? 'Підтвердити бронювання' : undefined}
+            cancelLabel={temporaryHold ? 'Скасувати резерв' : undefined}
           />
         </div>
       </header>
@@ -321,7 +333,7 @@ export function BookingDetailPage() {
               loading={pending && kind === 'cancel'}
               onClick={() => void runAction('cancel', reason)}
             >
-              Скасувати бронювання
+              {temporaryHold ? 'Скасувати резерв' : 'Скасувати бронювання'}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -337,7 +349,7 @@ export function BookingDetailPage() {
             open={confirm === action}
             title={dialog.title}
             description={dialog.description}
-            confirmLabel={dialog.confirmLabel}
+            confirmLabel={temporaryHold && action === 'confirm' ? 'Підтвердити бронювання' : dialog.confirmLabel}
             pending={pending}
             returnFocusRef={returnFocusRef}
             onOpenChange={(open) => !open && setConfirm(null)}
