@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { GuestBookingHistory } from '@/components/guests/GuestBookingHistory'
+import { GuestReviewsSection } from '@/components/guests/GuestReviewsSection'
 import { GuestForm } from '@/components/guests/GuestForm'
 import { GuestStats } from '@/components/guests/GuestStats'
 import { Button } from '@/components/ui/button'
@@ -122,6 +123,7 @@ export function GuestPage() {
       )}
 
       <GuestStats stats={stats} importedStats={profile.data.importedStats} />
+      <GuestReviewsSection guestId={id} />
 
       {history.isLoading ? <LoadingState /> : null}
       {historyFailure ? (

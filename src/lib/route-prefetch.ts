@@ -9,6 +9,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   '/admin/services': () => import('@/pages/services/ServicesPage'),
   '/admin/promo-codes': () => import('@/pages/promo-codes/PromoCodesPage'),
   '/admin/settings': () => import('@/pages/settings/SettingsPage'),
+  '/admin/reviews': () => import('@/pages/reviews/ReviewsOverviewPage'),
   '/admin/reviews/settings': () => import('@/pages/reviews/ReviewSettingsPage'),
   '/admin/users': () => import('@/pages/users/UsersPage'),
   '/admin/analytics': () => import('@/pages/analytics/AnalyticsPage'),

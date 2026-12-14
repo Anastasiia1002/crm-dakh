@@ -43,7 +43,7 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const { user } = useAuth()
   const primaryItems = primaryNav.filter((item) => {
     if (item.to === '/admin/analytics') return canReadAnalytics(user)
-    if (item.to === '/admin/reviews/settings') return hasPermission(user, 'reviews.read')
+    if (item.to === '/admin/reviews') return hasPermission(user, 'reviews.read') || hasPermission(user, 'reviews.invitations.read')
     return true
   })
   const secondaryItems = secondaryNav.filter((item) => {
