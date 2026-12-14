@@ -237,6 +237,11 @@ export function runAdminBookingViewChecks(): string[] {
     '409 status transition',
   )
   assert(errorMessage(new ApiError('x', 409, 'ROOM_UNAVAILABLE')).includes('недоступний'), '409 room unavailable')
+  assert(
+    errorMessage(new ApiError('x', 409, 'RESERVATION_EXPIRED')) ===
+      'Резерв закінчився. Потрібна нова перевірка доступності.',
+    '409 reservation expired',
+  )
   const csv = bookingsPageCsv([baseListItem])
   assert(csv.includes('Іван Коваль') && csv.includes('Підтверджено'), 'staff csv has guest and status')
   assert(csv.includes('2026-10-10') && csv.includes('2400.00 UAH'), 'staff csv has stay dates and total')

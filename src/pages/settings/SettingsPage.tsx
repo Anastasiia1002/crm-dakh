@@ -429,10 +429,10 @@ function BookingSettingsForm({ settings, canEdit }: { settings: HotelBookingSett
           </Field>
           <p className="mt-1.5 text-xs text-muted-foreground">
             {reservationReadable
-              ? `Тривалість: ${reservationReadable}.`
+              ? `Тривалість: ${reservationReadable}. Зміна тривалості не подовжує вже створені резерви.`
               : reservationMinutes.trim()
                 ? 'Вкажіть ціле число хвилин від 1 до 10080.'
-                : 'Порожнє поле вимикає створення нових резервів. Тривалість задається в хвилинах.'}
+                : 'Порожнє поле вимикає створення нових резервів з Instagram. Зміна тривалості не подовжує вже створені резерви.'}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             На цей час помешкання недоступне для інших бронювань. Якщо адміністратор не підтвердить бронювання, резерв буде знято автоматично.
