@@ -11,6 +11,7 @@ import { useModerateReview, useReplyToReview, useReviewDetail } from '@/hooks/us
 import { formatDateTimeKyiv } from '@/lib/format'
 import { hasPermission } from '@/lib/permissions'
 import {
+  CHANNEL_LABELS,
   CUSTOMER_ORIGIN_LABELS,
   ORIGIN_LABELS,
   REVIEW_TYPE_LABELS,
@@ -64,7 +65,7 @@ function ReviewBody({ review, canModerate, allowSubmit }: { review: ReviewDetail
         description={`${rating(review)} · ${ORIGIN_LABELS[review.origin]}`}
         actions={<PublicationBadge status={review.publicationStatus} />}
       />
-      <p className="text-sm text-muted-foreground">Картка не містить запрошення, часу модерації і часу відповіді.</p>
+      <p className="text-sm text-muted-foreground">Токен запрошення і контакти гостя на картці не показуються.</p>
       <section className="space-y-3 text-sm">
         <p className="whitespace-pre-wrap">{review.body?.trim() ? review.body : 'Текст відгуку порожній.'}</p>
         <dl className="grid gap-3 sm:grid-cols-2">
@@ -72,8 +73,11 @@ function ReviewBody({ review, canModerate, allowSubmit }: { review: ReviewDetail
           <Fact label="Джерело операції" value={TRANSACTION_SOURCE_LABELS[review.transactionSource]} />
           <Fact label="Походження гостя" value={CUSTOMER_ORIGIN_LABELS[review.customerOrigin]} />
           <Fact label="Дата" value={review.sourceCreatedAt ? formatDateTimeKyiv(review.sourceCreatedAt) : '—'} />
-          <Fact label="Гість" value={review.guestId ? <Link className="underline-offset-4 hover:underline" to={`/admin/guests/${review.guestId}`}>Картка гостя</Link> : 'Не прив’язано'} />
+          <Fact label="Гість" value={guestFact(review)} />
           <Fact label="Операція" value={transaction(review)} />
+          {review.invitationChannel ? <Fact label="Канал запрошення" value={CHANNEL_LABELS[review.invitationChannel] ?? review.invitationChannel} /> : null}
+          {review.publishedAt ? <Fact label="Опубліковано" value={formatDateTimeKyiv(review.publishedAt)} /> : null}
+          {review.repliedAt ? <Fact label="Час відповіді" value={formatDateTimeKyiv(review.repliedAt)} /> : null}
         </dl>
       </section>
       <section className="space-y-2">
@@ -156,14 +160,30 @@ function rating(review: ReviewDetail) {
   return `${review.overallRating ?? '—'} (${review.scaleMin}–${review.scaleMax})`
 }
 
+function guestFact(review: ReviewDetail) {
+  if (!review.guestId) return 'Не прив’язано'
+  return (
+    <Link className="underline-offset-4 hover:underline" to={`/admin/guests/${review.guestId}`}>
+      {review.guestDisplayName ?? 'Картка гостя'}
+    </Link>
+  )
+}
+
 function transaction(review: ReviewDetail) {
+  const reference = review.transaction?.reference
+  const status = review.transaction?.status
+  const detail = [reference, status].filter(Boolean).join(' · ')
   if (review.bookingId) {
     return (
-      <Link className="underline-offset-4 hover:underline" to={`/admin/bookings/${review.bookingId}`}>
-        Бронювання
-      </Link>
+      <span>
+        {detail ? <span className="mr-2">{detail}</span> : null}
+        <Link className="underline-offset-4 hover:underline" to={`/admin/bookings/${review.bookingId}`}>
+          Бронювання
+        </Link>
+      </span>
     )
   }
+  if (detail) return detail
   if (review.restaurantOrderId) return 'Замовлення ресторану'
   return '—'
 }

@@ -21,7 +21,7 @@ import {
   reviewListQueryKey,
 } from '@/api/reviews'
 import { errorMessage } from '@/lib/errors'
-import type { ReviewListFilters } from '@/lib/reviews'
+import type { InvitationFilters, ReviewListFilters } from '@/lib/reviews'
 
 function notify(error: unknown) {
   toast.error(errorMessage(error))
@@ -55,10 +55,10 @@ export function useGuestReviews(guestId: string, enabled = true) {
   })
 }
 
-export function useReviewInvitations(status?: string, enabled = true) {
+export function useReviewInvitations(filters: InvitationFilters, enriched: boolean, enabled = true) {
   return useQuery({
-    queryKey: [...reviewInvitationsQueryKey, status ?? 'all'],
-    queryFn: () => getReviewInvitations(status),
+    queryKey: [...reviewInvitationsQueryKey, enriched ? 'enriched' : 'legacy', filters],
+    queryFn: () => getReviewInvitations(filters, enriched),
     enabled,
   })
 }

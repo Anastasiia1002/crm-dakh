@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -6,47 +6,90 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { PageHeader } from '@/components/ui/page-header'
+import { Pagination } from '@/components/ui/pagination'
 import { PageSkeleton, QueryErrorState } from '@/components/ui/page-status'
 import { EmptyState } from '@/components/ui/states'
 import { useAuth } from '@/hooks/useAuth'
 import { useCancelInvitation, useCreateInvitation, useResendInvitation, useReviewInvitations } from '@/hooks/useReviews'
 import { getInvitationTemplate } from '@/api/reviews'
 import { errorMessage } from '@/lib/errors'
+import { formatDateTimeKyiv } from '@/lib/format'
 import { hasPermission } from '@/lib/permissions'
 import {
+  CHANNEL_LABELS,
   INVITATION_REASON_LABELS,
   INVITATION_STATUS_LABELS,
   REVIEW_TYPE_LABELS,
   SCHEDULING_ORIGIN_LABELS,
+  invitationGuestFilter,
   manualInvitationBody,
+  utcDayInstant,
+  type InvitationFilters,
   type InvitationItem,
+  type InvitationPagination,
   type InvitationStatus,
+  type ReviewType,
 } from '@/lib/reviews'
 import { ReviewDenied } from '@/pages/reviews/ReviewsLayout'
 
-export function ReviewInvitationsPage({ items }: { items?: InvitationItem[] } = {}) {
+export function ReviewInvitationsPage({
+  items,
+  pagination,
+}: {
+  items?: InvitationItem[]
+  pagination?: InvitationPagination | null
+} = {}) {
   const { user } = useAuth()
   const canRead = hasPermission(user, 'reviews.invitations.read')
-  const canManage = hasPermission(user, 'reviews.invitations.manage') || Boolean(items)
-  const allowSubmit = !items
+  const preview = Boolean(items)
+  const canManage = hasPermission(user, 'reviews.invitations.manage') || preview
+  const allowSubmit = !preview
   const [status, setStatus] = useState<InvitationStatus | ''>('')
-  const query = useReviewInvitations(status || undefined, canRead && !items)
-  const rows = items ?? query.data?.items
+  const [reviewType, setReviewType] = useState<ReviewType | ''>('')
+  const [origin, setOrigin] = useState<'AUTOMATIC' | 'MANUAL' | 'UNKNOWN' | ''>('')
+  const [guestDraft, setGuestDraft] = useState('')
+  const [from, setFrom] = useState('')
+  const [to, setTo] = useState('')
+  const [page, setPage] = useState(1)
+  const [seenEnriched, setSeenEnriched] = useState(Boolean(pagination) || Boolean(items?.some((item) => item.enriched)))
+  const guest = invitationGuestFilter(guestDraft)
+  const scheduledFrom = utcDayInstant(from)
+  const scheduledTo = utcDayInstant(to)
+  const rangeError = scheduledFrom && scheduledTo && scheduledFrom >= scheduledTo ? 'Початок має бути раніше за кінець.' : null
+  const filters: InvitationFilters = {
+    status: status || undefined,
+    reviewType: seenEnriched ? reviewType || undefined : undefined,
+    schedulingOrigin: seenEnriched ? origin || undefined : undefined,
+    guestId: seenEnriched ? guest.guestId : undefined,
+    scheduledFrom: seenEnriched && !rangeError ? scheduledFrom : undefined,
+    scheduledTo: seenEnriched && !rangeError ? scheduledTo : undefined,
+    page,
+    pageSize: 20,
+  }
+  const query = useReviewInvitations(filters, seenEnriched, canRead && !preview)
+  useEffect(() => {
+    if (query.data?.pagination) setSeenEnriched(true)
+  }, [query.data?.pagination])
+  const rows = preview ? filterInvitations(items ?? [], filters) : query.data?.items
+  const pageInfo = preview ? pagination ?? null : query.data?.pagination ?? null
 
-  if (!items && !canRead) return <ReviewDenied>Недостатньо прав, щоб переглянути запрошення.</ReviewDenied>
+  if (!preview && !canRead) return <ReviewDenied>Недостатньо прав, щоб переглянути запрошення.</ReviewDenied>
 
   return (
     <div className="space-y-6">
       <PageHeader
         title="Запрошення"
-        description="Список без сторінок і без окремої картки. Гостя, токен, адресу і час доставки він не повертає. Канал доставки запрошення тут окремо не приходить."
+        description="Токен, адреса гостя і вміст листа не показуються. Додаткові поля, фільтри і сторінки з’являються, коли сервер їх повертає."
       />
       <label className="block max-w-xs space-y-1 text-xs text-muted-foreground">
         <span>Статус</span>
         <select
           className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground"
           value={status}
-          onChange={(event) => setStatus(event.target.value as InvitationStatus | '')}
+          onChange={(event) => {
+            setStatus(event.target.value as InvitationStatus | '')
+            setPage(1)
+          }}
         >
           <option value="">Усі</option>
           {Object.entries(INVITATION_STATUS_LABELS).map(([value, label]) => (
@@ -56,14 +99,41 @@ export function ReviewInvitationsPage({ items }: { items?: InvitationItem[] } = 
           ))}
         </select>
       </label>
-      {!items && query.isLoading ? <PageSkeleton label="Завантаження запрошень…" /> : null}
-      {!items && query.isError ? <QueryErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {seenEnriched ? (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <SelectFilter label="Тип" value={reviewType} onChange={(value) => { setReviewType(value as ReviewType | ''); setPage(1) }}>
+            <option value="">Усі</option>
+            {Object.entries(REVIEW_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </SelectFilter>
+          <SelectFilter label="Походження планування" value={origin} onChange={(value) => { setOrigin(value as typeof origin); setPage(1) }}>
+            <option value="">Усі</option>
+            {Object.entries(SCHEDULING_ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          </SelectFilter>
+          <Field label="Ідентифікатор гостя" htmlFor="invite-guest-filter">
+            <Input id="invite-guest-filter" value={guestDraft} onChange={(event) => { setGuestDraft(event.target.value); setPage(1) }} autoComplete="off" />
+          </Field>
+          <Field label="Заплановано від (UTC)" htmlFor="invite-from">
+            <Input id="invite-from" type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} />
+          </Field>
+          <Field label="Заплановано до, не включаючи (UTC)" htmlFor="invite-to">
+            <Input id="invite-to" type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} />
+          </Field>
+        </div>
+      ) : null}
+      {guest.error && seenEnriched ? <p className="text-sm text-destructive">{guest.error}</p> : null}
+      {rangeError && seenEnriched ? <p className="text-sm text-destructive">{rangeError}</p> : null}
+      {!preview && query.isLoading ? <PageSkeleton label="Завантаження запрошень…" /> : null}
+      {!preview && query.isError ? <QueryErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
       {rows && rows.length === 0 ? <EmptyState>Запрошень немає.</EmptyState> : null}
       <div className="space-y-3">
         {rows?.map((item) => (
           <InvitationRow key={item.id} item={item} canManage={canManage} allowSubmit={allowSubmit} />
         ))}
       </div>
+      {pageInfo?.truncated ? <p className="text-sm text-muted-foreground">Список обрізано. Уточніть фільтр або відкрийте сторінку.</p> : null}
+      {pageInfo && seenEnriched ? (
+        <Pagination page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} onPageChange={setPage} />
+      ) : null}
       {canManage ? <CreateInvitation allowSubmit={allowSubmit} /> : null}
       <TemplatePreview frozen={!allowSubmit} />
     </div>
@@ -92,6 +162,34 @@ function InvitationRow({ item, canManage, allowSubmit }: { item: InvitationItem;
           <dt className="text-muted-foreground">Заплановано</dt>
           <dd>{item.scheduledForKyiv}</dd>
         </div>
+        {item.enriched ? (
+          <>
+            <div>
+              <dt className="text-muted-foreground">Гість</dt>
+              <dd>{item.guestId && item.guestDisplayName ? <Link className="underline-offset-4 hover:underline" to={`/admin/guests/${item.guestId}`}>{item.guestDisplayName}</Link> : item.guestDisplayName ?? 'Ім’я недоступне'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Канал</dt>
+              <dd>{item.channel ? CHANNEL_LABELS[item.channel] ?? item.channel : '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Надіслано</dt>
+              <dd>{item.sentAt ? formatDateTimeKyiv(item.sentAt) : '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Діє до</dt>
+              <dd>{item.expiresAt ? formatDateTimeKyiv(item.expiresAt) : '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Завершено</dt>
+              <dd>{item.completedAt ? formatDateTimeKyiv(item.completedAt) : item.status === 'COMPLETED' ? 'Так' : '—'}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Відгук</dt>
+              <dd>{item.reviewId ? <Link className="underline-offset-4 hover:underline" to={`/admin/reviews/all/${item.reviewId}`}>Картка відгуку</Link> : '—'}</dd>
+            </div>
+          </>
+        ) : null}
         <div>
           <dt className="text-muted-foreground">Адреса одержувача</dt>
           <dd>{item.recipientPresent ? 'Є' : 'Немає'}</dd>
@@ -103,6 +201,8 @@ function InvitationRow({ item, canManage, allowSubmit }: { item: InvitationItem;
         <div>
           <dt className="text-muted-foreground">Операція</dt>
           <dd>
+            {item.transaction?.reference ? <span className="block">{item.transaction.reference}</span> : null}
+            {item.transaction?.status ? <span className="block text-muted-foreground">{item.transaction.status}</span> : null}
             {item.bookingId ? (
               <Link className="underline-offset-4 hover:underline" to={`/admin/bookings/${item.bookingId}`}>
                 Бронювання
@@ -169,6 +269,40 @@ function InvitationRow({ item, canManage, allowSubmit }: { item: InvitationItem;
       />
     </article>
   )
+}
+
+function SelectFilter({
+  label,
+  value,
+  onChange,
+  children,
+}: {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  children: ReactNode
+}) {
+  return (
+    <label className="space-y-1 text-xs text-muted-foreground">
+      <span>{label}</span>
+      <select className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground" value={value} onChange={(event) => onChange(event.target.value)}>
+        {children}
+      </select>
+    </label>
+  )
+}
+
+function filterInvitations(items: InvitationItem[], filters: InvitationFilters) {
+  return items.filter((item) => {
+    if (filters.status && item.status !== filters.status) return false
+    if (filters.reviewType && item.reviewType !== filters.reviewType) return false
+    if (filters.schedulingOrigin === 'UNKNOWN' && item.schedulingOrigin !== null) return false
+    if (filters.schedulingOrigin && filters.schedulingOrigin !== 'UNKNOWN' && item.schedulingOrigin !== filters.schedulingOrigin) return false
+    if (filters.guestId && item.guestId !== filters.guestId) return false
+    if (filters.scheduledFrom && item.scheduledFor < filters.scheduledFrom) return false
+    if (filters.scheduledTo && item.scheduledFor >= filters.scheduledTo) return false
+    return true
+  })
 }
 
 function CreateInvitation({ allowSubmit }: { allowSubmit: boolean }) {

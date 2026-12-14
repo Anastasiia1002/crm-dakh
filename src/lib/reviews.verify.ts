@@ -16,10 +16,13 @@ import {
   parseHistoricalPreview,
   parseInvitation,
   parseInvitationCreate,
+  parseInvitations,
   parseReviewAnalytics,
   parseReviewDetail,
   parseReviewList,
+  invitationListSearch,
   reviewListSearch,
+  reviewSearchParam,
 } from './reviews.ts'
 
 const hotel = {
@@ -63,6 +66,9 @@ const list = parseReviewList({
 })
 assert.equal(list?.items.length, 2)
 assert.equal(list?.pagination.page, 2)
+assert.equal(list?.supportsSearch, false)
+assert.equal(list?.items[0]?.guestDisplayName, null)
+assert.equal(list?.items[0]?.hasAdministratorReply, null)
 assert.equal(parseReviewList({ items: [{ ...hotel, body: 'hidden from list contract' }], pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 } })?.items[0] && 'body' in (parseReviewList({ items: [hotel], pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 } })?.items[0] ?? {}), false)
 
 const detail = parseReviewDetail({
@@ -93,6 +99,10 @@ for (const key of ['reviewType', 'origin', 'transactionSource', 'publicationStat
   assert.match(search, new RegExp(`${key}=`))
 }
 assert.doesNotMatch(search, /(?:^|&)(?:q|search|text)=/)
+assert.match(reviewListSearch({ page: 1, pageSize: 20, search: 'Анна' }), /search=%D0%90%D0%BD%D0%BD%D0%B0/)
+assert.equal(reviewSearchParam('   ') .search, undefined)
+assert.equal(reviewSearchParam('a'.repeat(81))?.error?.includes('80'), true)
+assert.equal(reviewSearchParam('  Анна   Коваль ').search, 'Анна Коваль')
 
 const legacyInvite = parseInvitation({
   id: 'invite-1',
@@ -108,7 +118,10 @@ const legacyInvite = parseInvitation({
   restaurantOrderId: null,
 })
 assert.equal(legacyInvite?.schedulingOrigin, null)
+assert.equal(legacyInvite?.enriched, false)
+assert.equal(legacyInvite?.channel, null)
 assert.equal(legacyInvite && 'token' in legacyInvite, false)
+assert.equal(legacyInvite && 'tokenHash' in legacyInvite, false)
 assert.equal(parseInvitation({ ...legacyInvite, schedulingOrigin: 'MANUAL', id: 'invite-1' })?.schedulingOrigin, 'MANUAL')
 assert.equal(parseInvitationCreate({ status: 'SKIPPED', reason: 'NO_GUEST' })?.reason, 'NO_GUEST')
 assert.equal(parseInvitationCreate({ token: 'secret' }), null)
@@ -133,8 +146,96 @@ const grouped = preview ? groupHistoricalIssues(preview) : null
 assert.equal(grouped?.accepted, 1)
 assert.equal(grouped?.duplicate.length, 1)
 assert.equal(grouped?.invalid.length, 1)
-assert.deepEqual(parseHistoricalCommit({ created: 2, invitationsSent: 0, published: 0 }), { created: 2, invitationsSent: 0, published: 0 })
+assert.deepEqual(parseHistoricalCommit({ created: 2, invitationsSent: 0, published: 0 }), {
+  created: 2,
+  invitationsSent: 0,
+  published: 0,
+  relationships: null,
+})
+assert.equal(preview?.relationships, null)
 assert.equal(parseHistoricalCommit({ ready: [0], issues: [], created: 1 }), null)
+
+const enrichedList = parseReviewList({
+  items: [{
+    ...hotel,
+    guestDisplayName: 'Анна Коваль',
+    commentExcerpt: 'Тихий номер.',
+    hasAdministratorReply: true,
+    invitationChannel: 'EMAIL',
+    transaction: { kind: 'HOTEL_BOOKING', id: 'booking-1', reference: null, status: 'CHECKED_OUT', startsAt: null, endsAt: null },
+    token: 'must-not-survive',
+  }],
+  pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+})
+assert.equal(enrichedList?.supportsSearch, true)
+assert.equal(enrichedList?.items[0]?.guestDisplayName, 'Анна Коваль')
+assert.equal(enrichedList?.items[0]?.commentExcerpt, 'Тихий номер.')
+assert.equal(enrichedList?.items[0]?.hasAdministratorReply, true)
+assert.equal(enrichedList && 'token' in (enrichedList.items[0] ?? {}), false)
+
+const invitations = parseInvitations({
+  items: [{ ...legacyInvite, sentAt: null, guestDisplayName: 'Анна Коваль', channel: 'EMAIL', token: 'secret', tokenHash: 'hash' }],
+  pagination: { page: 1, pageSize: 100, total: 1, totalPages: 1, truncated: false },
+})
+assert.equal(invitations?.pagination?.total, 1)
+assert.equal(invitations?.items[0]?.guestDisplayName, 'Анна Коваль')
+assert.equal(invitations?.items[0]?.channel, 'EMAIL')
+assert.equal(invitations?.items[0] && 'token' in invitations.items[0], false)
+assert.equal(parseInvitations({ items: [legacyInvite] })?.pagination, null)
+assert.equal(invitationListSearch({ status: 'AMBIGUOUS' }, false), 'status=AMBIGUOUS')
+assert.match(invitationListSearch({ status: 'SENT', schedulingOrigin: 'UNKNOWN', page: 2, pageSize: 500 }, true), /schedulingOrigin=UNKNOWN/)
+assert.match(invitationListSearch({ pageSize: 500 }, true), /pageSize=100/)
+assert.doesNotMatch(invitationListSearch({ status: 'SENT', schedulingOrigin: 'UNKNOWN' }, false), /schedulingOrigin/)
+
+const guest = parseGuestReviews({
+  guestId: 'guest-1',
+  guestDisplayName: 'Анна Коваль',
+  items: [{ ...hotel, body: 'Текст', replyText: 'Дякуємо', ratings: [{ criterion: 'CLEANLINESS', value: 9, scaleMin: 1, scaleMax: 10 }] }],
+  bookings: [{ id: 'booking-1', status: 'CHECKED_OUT', checkIn: null, checkOut: null }],
+  restaurantOrders: [],
+  restaurantReservations: [],
+  invitationsVisible: false,
+  invitations: null,
+})
+assert.equal(guest?.items[0]?.replyText, 'Дякуємо')
+assert.equal(guest?.invitationsVisible, false)
+assert.equal(guest?.invitations, null)
+assert.equal(guest?.bookings?.[0]?.status, 'CHECKED_OUT')
+assert.equal(parseGuestReviews({ items: [hotel] })?.invitationsVisible, null)
+assert.equal(parseGuestReviews({ items: [hotel] })?.items[0]?.replyKnown, false)
+
+const richAnalytics = parseReviewAnalytics({
+  hotel: { scaleLabel: '1-10', count: 1, publishedCount: 1, averageOverall: '8.0', criteria: {} },
+  restaurantInternal: { scaleLabel: '1-5', count: 0, publishedCount: 0, averageOverall: null, criteria: {} },
+  restaurantChoice: { scaleLabel: '0-5', count: 1, publishedCount: 0, averageOverall: '5.0', criteria: {} },
+  population: 'ALL_PUBLICATION_STATUSES',
+  coverage: { capped: false, limit: null, counted: 2, truncated: false },
+  publicationStatus: { PENDING: 1, PUBLISHED: 1, HIDDEN: 0, REJECTED: 0 },
+  origin: { DAKH_FORM: 1, CHOICE_API: 1, HISTORICAL_IMPORT: 0, MANUAL: 0 },
+  transactionSource: { HOTEL_BOOKING: 1, RESTAURANT_ORDER: 0, RESTAURANT_RESERVATION: 0, NONE: 1 },
+  replies: { withReply: 1, withoutReply: 1, denominator: 2 },
+  scales: {
+    hotel: { scaleMin: 1, scaleMax: 10, scaleLabel: '1-10', count: 1, distribution: { '8.0': 1 }, monthly: [{ month: '2027-01', count: 1, averageOverall: '8.0' }] },
+    restaurantInternal: { scaleMin: 1, scaleMax: 5, scaleLabel: '1-5', count: 0, distribution: {}, monthly: [] },
+    restaurantChoice: { scaleMin: 0, scaleMax: 5, scaleLabel: '0-5', count: 1, distribution: { '5.0': 1 }, monthly: [] },
+  },
+})
+assert.equal(richAnalytics?.coverage?.capped, false)
+assert.equal(richAnalytics?.coverage?.counted, 2)
+assert.equal(richAnalytics?.replies?.denominator, 2)
+assert.equal(richAnalytics?.scales?.hotel.monthly[0]?.month, '2027-01')
+assert.equal(richAnalytics?.scales?.restaurantChoice.scaleMax, 5)
+assert.equal(richAnalytics?.publicationStatus?.PUBLISHED, 1)
+assert.equal(analytics?.coverage, null)
+
+const linked = parseHistoricalPreview({
+  ready: [0],
+  issues: [],
+  relationships: [{ index: 0, guest: 'NOT_ATTEMPTED', transaction: { state: 'NOT_FOUND', kind: 'HOTEL_BOOKING', id: 'booking-1' }, existingReview: false }],
+})
+assert.equal(linked?.relationships?.[0]?.guest, 'NOT_ATTEMPTED')
+assert.equal(linked?.relationships?.[0]?.transaction.state, 'NOT_FOUND')
+assert.equal(parseHistoricalPreview({ ready: [0], issues: [], relationships: [{ index: 0, guest: 'MERGED', transaction: { state: 'UNLINKED' }, existingReview: false }] }), null)
 
 const choice = parseChoiceStatus({
   provider: 'CHOICE',
@@ -222,7 +323,8 @@ assert.match(api, /REVIEW_TYPE_REJECTED/)
 assert.doesNotMatch(api, /reviewType:/)
 assert.match(pages, /5 000|REVIEW_ANALYTICS_CAP/)
 assert.match(pages, /Спільне середнє не рахується/)
-assert.match(pages, /Пошуку за текстом на сервері немає/)
+assert.match(pages, /Токени запрошень не шукає/)
+assert.match(pages, /Цей список не містить полів для пошуку на сервері/)
 assert.match(pages, /Опублікувати/)
 assert.match(pages, /Приховати/)
 assert.match(pages, /Відхилити/)

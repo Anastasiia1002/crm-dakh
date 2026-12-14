@@ -1,6 +1,7 @@
 import type {
   ChoiceRun,
   ChoiceStatus,
+  GuestReviewHistory,
   HistoricalCommit,
   HistoricalPreview,
   InvitationItem,
@@ -40,6 +41,17 @@ export const sampleReviewAnalytics: ReviewAnalytics = {
     FOOD_QUALITY: { count: 1, average: '4.0' },
   }),
   restaurantChoice: bucket('0-5', 1, 1, '4.5'),
+  population: 'ALL_PUBLICATION_STATUSES',
+  coverage: { capped: false, limit: null, counted: 4, truncated: false },
+  publicationStatus: { PENDING: 2, PUBLISHED: 1, HIDDEN: 1, REJECTED: 0 },
+  origin: { DAKH_FORM: 2, CHOICE_API: 1, HISTORICAL_IMPORT: 1, MANUAL: 0 },
+  transactionSource: { HOTEL_BOOKING: 2, RESTAURANT_ORDER: 1, RESTAURANT_RESERVATION: 0, NONE: 1 },
+  replies: { withReply: 1, withoutReply: 3, denominator: 4 },
+  scales: {
+    hotel: { scaleMin: 1, scaleMax: 10, scaleLabel: '1-10', count: 2, distribution: { '8.0': 1, '9.0': 1 }, monthly: [{ month: '2026-12', count: 2, averageOverall: '8.5' }] },
+    restaurantInternal: { scaleMin: 1, scaleMax: 5, scaleLabel: '1-5', count: 1, distribution: { '4.0': 1 }, monthly: [{ month: '2026-11', count: 1, averageOverall: '4.0' }] },
+    restaurantChoice: { scaleMin: 0, scaleMax: 5, scaleLabel: '0-5', count: 1, distribution: { '4.5': 1 }, monthly: [] },
+  },
 }
 
 const hotelReview: ReviewListItem = {
@@ -54,9 +66,25 @@ const hotelReview: ReviewListItem = {
   scaleMin: 1,
   scaleMax: 10,
   guestId: 'guest-demo',
+  guestDisplayName: 'Анна Коваль',
+  commentExcerpt: 'Тихий номер і спокійний сніданок.',
   bookingId: 'booking-demo',
   restaurantOrderId: null,
+  restaurantReservationId: null,
+  transaction: {
+    kind: 'HOTEL_BOOKING',
+    id: 'booking-demo',
+    reference: null,
+    status: 'CHECKED_OUT',
+    startsAt: '2026-12-10T00:00:00.000Z',
+    endsAt: '2026-12-12T00:00:00.000Z',
+  },
+  hasAdministratorReply: true,
+  invitationChannel: 'EMAIL',
   sourceCreatedAt: '2026-12-01T10:00:00.000Z',
+  createdAt: '2026-12-01T10:00:00.000Z',
+  publishedAt: null,
+  repliedAt: '2026-12-02T11:00:00.000Z',
 }
 
 const restaurantReview: ReviewListItem = {
@@ -71,9 +99,25 @@ const restaurantReview: ReviewListItem = {
   scaleMin: 1,
   scaleMax: 5,
   guestId: null,
+  guestDisplayName: null,
+  commentExcerpt: 'Смачна вечеря.',
   bookingId: null,
   restaurantOrderId: 'order-demo',
+  restaurantReservationId: null,
+  transaction: {
+    kind: 'RESTAURANT_ORDER',
+    id: 'order-demo',
+    reference: 'ORD-77',
+    status: 'COMPLETED',
+    startsAt: null,
+    endsAt: null,
+  },
+  hasAdministratorReply: false,
+  invitationChannel: null,
   sourceCreatedAt: '2026-11-02T12:00:00.000Z',
+  createdAt: '2026-11-02T12:00:00.000Z',
+  publishedAt: null,
+  repliedAt: null,
 }
 
 const choiceReview: ReviewListItem = {
@@ -88,19 +132,30 @@ const choiceReview: ReviewListItem = {
   scaleMin: 0,
   scaleMax: 5,
   guestId: 'guest-demo',
+  guestDisplayName: 'Анна Коваль',
+  commentExcerpt: null,
   bookingId: null,
   restaurantOrderId: null,
+  restaurantReservationId: null,
+  transaction: null,
+  hasAdministratorReply: false,
+  invitationChannel: null,
   sourceCreatedAt: '2026-10-03T15:00:00.000Z',
+  createdAt: '2026-10-03T15:00:00.000Z',
+  publishedAt: '2026-10-04T09:00:00.000Z',
+  repliedAt: null,
 }
 
 export const sampleReviewList: ReviewListPage = {
   items: [hotelReview, restaurantReview, choiceReview],
   pagination: { page: 1, pageSize: 20, total: 22, totalPages: 2 },
+  supportsSearch: true,
 }
 
 export const emptyReviewList: ReviewListPage = {
   items: [],
   pagination: { page: 1, pageSize: 20, total: 0, totalPages: 1 },
+  supportsSearch: false,
 }
 
 export const sampleReviewDetail: ReviewDetail = {
@@ -113,7 +168,45 @@ export const sampleReviewDetail: ReviewDetail = {
   ],
 }
 
-export const sampleGuestReviews: ReviewListItem[] = [hotelReview, choiceReview]
+const invitationExtras = {
+  sentAt: null as string | null,
+  expiresAt: '2026-12-16T09:00:00.000Z',
+  completedAt: null as string | null,
+  guestId: '11111111-1111-4111-8111-111111111111',
+  guestDisplayName: 'Анна Коваль',
+  channel: 'EMAIL' as string | null,
+  reviewId: null as string | null,
+  transaction: null as InvitationItem['transaction'],
+  enriched: true,
+}
+
+export const sampleGuestHistory: GuestReviewHistory = {
+  guestId: 'guest-demo',
+  guestDisplayName: 'Анна Коваль',
+  items: [
+    {
+      ...hotelReview,
+      body: 'Тихий номер і спокійний сніданок.',
+      bodyKnown: true,
+      replyText: 'Дякуємо, що написали.',
+      replyKnown: true,
+      ratings: [{ criterion: 'CLEANLINESS', value: 9, scaleMin: 1, scaleMax: 10 }],
+    },
+    {
+      ...choiceReview,
+      body: null,
+      bodyKnown: true,
+      replyText: null,
+      replyKnown: true,
+      ratings: [],
+    },
+  ],
+  bookings: [{ id: 'booking-demo', status: 'CHECKED_OUT', checkIn: '2026-12-10T00:00:00.000Z', checkOut: '2026-12-12T00:00:00.000Z' }],
+  restaurantOrders: [{ id: 'order-demo', reference: 'ORD-77', status: 'COMPLETED', completedAt: '2026-11-02T12:00:00.000Z' }],
+  restaurantReservations: [],
+  invitationsVisible: true,
+  invitations: [],
+}
 
 export const sampleInvitations: InvitationItem[] = [
   {
@@ -129,6 +222,8 @@ export const sampleInvitations: InvitationItem[] = [
     bookingId: 'booking-demo',
     restaurantOrderId: null,
     schedulingOrigin: 'AUTOMATIC',
+    ...invitationExtras,
+    transaction: { kind: 'HOTEL_BOOKING', id: 'booking-demo', reference: null, status: 'CHECKED_OUT' },
   },
   {
     id: 'invite-manual',
@@ -143,6 +238,9 @@ export const sampleInvitations: InvitationItem[] = [
     bookingId: null,
     restaurantOrderId: 'order-demo',
     schedulingOrigin: 'MANUAL',
+    ...invitationExtras,
+    sentAt: '2026-12-03T09:05:00.000Z',
+    transaction: { kind: 'RESTAURANT_ORDER', id: 'order-demo', reference: 'ORD-77', status: 'COMPLETED' },
   },
   {
     id: 'invite-ambiguous',
@@ -157,6 +255,9 @@ export const sampleInvitations: InvitationItem[] = [
     bookingId: 'booking-demo',
     restaurantOrderId: null,
     schedulingOrigin: null,
+    ...invitationExtras,
+    sentAt: '2026-12-04T09:05:00.000Z',
+    transaction: { kind: 'HOTEL_BOOKING', id: 'booking-demo', reference: null, status: 'CHECKED_OUT' },
   },
   {
     id: 'invite-skipped',
@@ -171,8 +272,20 @@ export const sampleInvitations: InvitationItem[] = [
     bookingId: 'booking-demo',
     restaurantOrderId: null,
     schedulingOrigin: 'MANUAL',
+    ...invitationExtras,
+    guestDisplayName: null,
+    channel: 'EMAIL',
+    transaction: { kind: 'HOTEL_BOOKING', id: 'booking-demo', reference: null, status: 'CHECKED_OUT' },
   },
 ]
+
+export const sampleInvitationPagination = {
+  page: 1,
+  pageSize: 100,
+  total: 4,
+  totalPages: 1,
+  truncated: false,
+}
 
 export const sampleHistoricalPreview: HistoricalPreview = {
   ready: [0, 2],
@@ -181,12 +294,22 @@ export const sampleHistoricalPreview: HistoricalPreview = {
     { index: 3, code: 'INVALID_OVERALL' },
     { index: -1, code: 'ROW_LIMIT' },
   ],
+  relationships: [
+    { index: 0, guest: 'NOT_ATTEMPTED', transaction: { state: 'NOT_FOUND', kind: 'HOTEL_BOOKING', id: 'booking-missing' }, existingReview: false },
+    { index: 1, guest: 'NOT_ATTEMPTED', transaction: { state: 'NOT_CHECKED' }, existingReview: null },
+    { index: 2, guest: 'NOT_ATTEMPTED', transaction: { state: 'UNLINKED' }, existingReview: false },
+    { index: 3, guest: 'NOT_ATTEMPTED', transaction: { state: 'NOT_CHECKED' }, existingReview: null },
+  ],
 }
 
 export const sampleHistoricalCommit: HistoricalCommit = {
   created: 2,
   invitationsSent: 0,
   published: 0,
+  relationships: [
+    { index: 0, guest: 'NOT_ATTEMPTED', transaction: { state: 'NOT_FOUND', kind: 'HOTEL_BOOKING', id: 'booking-missing' }, existingReview: false },
+    { index: 2, guest: 'NOT_ATTEMPTED', transaction: { state: 'UNLINKED' }, existingReview: false },
+  ],
 }
 
 export const choiceNotConfigured: ChoiceStatus = {

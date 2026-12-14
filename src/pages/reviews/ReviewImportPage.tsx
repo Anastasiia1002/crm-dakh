@@ -12,6 +12,7 @@ import {
   groupHistoricalIssues,
   type HistoricalCommit,
   type HistoricalPreview,
+  type HistoricalRelationship,
 } from '@/lib/reviews'
 import { ReviewDenied } from '@/pages/reviews/ReviewsLayout'
 
@@ -68,9 +69,13 @@ export function ReviewImportPage({
         description={`CSV або XLSX, до ${HISTORICAL_IMPORT_MAX_ROWS} рядків і 1 МБ. Імпорт не публікує відгуки, не об’єднує гостей і не надсилає листів.`}
       />
       <p className="text-sm text-muted-foreground">Колонки: {COLUMNS}. Формули у файлі сервер відхиляє.</p>
-      <p className="text-sm text-muted-foreground">
-        Сервер не повертає окремий список незіставлених гостей або операцій. Готовий рядок ще не означає, що гостя знайдено.
-      </p>
+      {shown?.relationships ? (
+        <RelationshipList rows={shown.relationships} />
+      ) : (
+        <p className="text-sm text-muted-foreground">
+          Сервер не повертає окремий список незіставлених гостей або операцій. Готовий рядок ще не означає, що гостя знайдено.
+        </p>
+      )}
       <p className="text-sm text-muted-foreground">
         Структуровані рядки можна перевірити і зберегти окремими запитами. Цей екран надсилає файл, щоб межі розміру і кількості рядків перевірив сервер.
       </p>
@@ -100,9 +105,12 @@ export function ReviewImportPage({
         </section>
       ) : null}
       {committed ? (
-        <p className="text-sm">
-          Створено {committed.created}. Опубліковано {committed.published}. Запрошень надіслано {committed.invitationsSent}.
-        </p>
+        <div className="space-y-3 text-sm">
+          <p>
+            Створено {committed.created}. Опубліковано {committed.published}. Запрошень надіслано {committed.invitationsSent}.
+          </p>
+          {committed.relationships ? <RelationshipList rows={committed.relationships} /> : null}
+        </div>
       ) : null}
       <ConfirmDialog
         open={open}
@@ -128,6 +136,32 @@ export function ReviewImportPage({
       />
     </div>
   )
+}
+
+function RelationshipList({ rows }: { rows: HistoricalRelationship[] }) {
+  return (
+    <section className="space-y-2 text-sm">
+      <h2 className="font-medium">Зв’язки, які визначив сервер</h2>
+      <p className="text-muted-foreground">Гостей за ім’ям не зіставляли і не об’єднували. Запрошення не створюються.</p>
+      <ul className="space-y-1">
+        {rows.map((row) => (
+          <li key={`${row.index}-${row.transaction.state}`}>
+            {row.index < 0 ? 'Файл' : `Рядок ${row.index}`}: {relationshipLabel(row)}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function relationshipLabel(row: HistoricalRelationship) {
+  const guest = 'Гостя не зіставляли'
+  const transaction = row.transaction
+  const existing = row.existingReview ? ' Уже є відгук за цією операцією.' : ''
+  if (transaction.state === 'UNLINKED') return `${guest}. Операцію не вказано.${existing}`
+  if (transaction.state === 'NOT_CHECKED') return `${guest}. Операцію не перевіряли, бо рядок некоректний.`
+  if (transaction.state === 'LINKED') return `${guest}. Операцію знайдено: ${transaction.id}.${existing}`
+  return `${guest}. Операцію в цьому готелі не знайдено: ${transaction.id}.${existing}`
 }
 
 function IssueList({ title, issues }: { title: string; issues: { index: number; code: string }[] }) {

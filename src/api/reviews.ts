@@ -13,10 +13,12 @@ import {
   parseReviewAnalytics,
   parseReviewDetail,
   parseReviewList,
+  invitationListSearch,
   reviewListSearch,
   type HistoricalCommit,
   type HistoricalPreview,
   type HistoricalRow,
+  type InvitationFilters,
   type ReviewListFilters,
 } from '@/lib/reviews'
 
@@ -80,9 +82,12 @@ export async function replyToReview(id: string, text: string) {
   await apiRequest(`/api/admin/reviews/${id}/reply`, { method: 'POST', body: { text } })
 }
 
-export async function getReviewInvitations(status?: string) {
-  const query = status ? `?status=${encodeURIComponent(status)}` : ''
-  return contract(parseInvitations(await apiRequest<unknown>(`/api/admin/review-invitations${query}`)), 'Сервер повернув невідомий формат запрошень.')
+export async function getReviewInvitations(filters: InvitationFilters = {}, enriched = false) {
+  const query = invitationListSearch(filters, enriched)
+  return contract(
+    parseInvitations(await apiRequest<unknown>(`/api/admin/review-invitations${query ? `?${query}` : ''}`)),
+    'Сервер повернув невідомий формат запрошень.',
+  )
 }
 
 export async function getInvitationTemplate(kind: 'HOTEL' | 'RESTAURANT') {

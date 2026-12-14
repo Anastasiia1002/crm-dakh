@@ -1,4 +1,6 @@
 export const REVIEW_ANALYTICS_CAP = 5000
+export const REVIEW_SEARCH_MAX_LENGTH = 80
+export const INVITATION_MAX_PAGE_SIZE = 100
 export const HISTORICAL_IMPORT_MAX_BYTES = 1_000_000
 export const HISTORICAL_IMPORT_MAX_ROWS = 500
 
@@ -73,7 +75,12 @@ export const INVITATION_STATUS_LABELS = {
 export const SCHEDULING_ORIGIN_LABELS = {
   AUTOMATIC: 'Автоматичне',
   MANUAL: 'Ручне',
+  UNKNOWN: 'Походження невідоме',
 } as const
+
+export const CHANNEL_LABELS: Record<string, string> = {
+  EMAIL: 'Електронна пошта',
+}
 
 export const INVITATION_REASON_LABELS: Record<string, string> = {
   NO_GUEST: 'Немає гостя',
@@ -121,10 +128,46 @@ export type AnalyticsBucket = {
   criteria: Record<string, { count: number; average: string | null }>
 }
 
+export type AnalyticsCoverage = {
+  capped: boolean
+  limit: number | null
+  counted: number
+  truncated: boolean
+}
+
+export type AnalyticsScaleSeries = {
+  scaleMin: number
+  scaleMax: number
+  scaleLabel: string
+  count: number
+  distribution: Record<string, number>
+  monthly: { month: string; count: number; averageOverall: string | null }[]
+}
+
 export type ReviewAnalytics = {
   hotel: AnalyticsBucket
   restaurantInternal: AnalyticsBucket
   restaurantChoice: AnalyticsBucket
+  population?: 'ALL_PUBLICATION_STATUSES' | null
+  coverage?: AnalyticsCoverage | null
+  publicationStatus?: Record<string, number> | null
+  origin?: Record<string, number> | null
+  transactionSource?: Record<string, number> | null
+  replies?: { withReply: number; withoutReply: number; denominator: number } | null
+  scales?: {
+    hotel: AnalyticsScaleSeries
+    restaurantInternal: AnalyticsScaleSeries
+    restaurantChoice: AnalyticsScaleSeries
+  } | null
+}
+
+export type ReviewTransaction = {
+  kind: 'HOTEL_BOOKING' | 'RESTAURANT_ORDER' | 'RESTAURANT_RESERVATION'
+  id: string
+  reference: string | null
+  status: string | null
+  startsAt: string | null
+  endsAt: string | null
 }
 
 export type ReviewListItem = {
@@ -139,9 +182,18 @@ export type ReviewListItem = {
   scaleMin: number
   scaleMax: number
   guestId: string | null
+  guestDisplayName: string | null
+  commentExcerpt: string | null
   bookingId: string | null
   restaurantOrderId: string | null
+  restaurantReservationId: string | null
+  transaction: ReviewTransaction | null
+  hasAdministratorReply: boolean | null
+  invitationChannel: string | null
   sourceCreatedAt: string | null
+  createdAt: string | null
+  publishedAt: string | null
+  repliedAt: string | null
 }
 
 export type ReviewRating = {
@@ -160,6 +212,7 @@ export type ReviewDetail = ReviewListItem & {
 export type ReviewListPage = {
   items: ReviewListItem[]
   pagination: { page: number; pageSize: number; total: number; totalPages: number }
+  supportsSearch: boolean
 }
 
 export type ReviewListFilters = {
@@ -172,6 +225,7 @@ export type ReviewListFilters = {
   from?: string
   to?: string
   guestId?: string
+  search?: string
   page: number
   pageSize: number
 }
@@ -189,6 +243,39 @@ export type InvitationItem = {
   bookingId: string | null
   restaurantOrderId: string | null
   schedulingOrigin: 'AUTOMATIC' | 'MANUAL' | null
+  sentAt: string | null
+  expiresAt: string | null
+  completedAt: string | null
+  guestId: string | null
+  guestDisplayName: string | null
+  channel: string | null
+  reviewId: string | null
+  transaction: { kind: 'HOTEL_BOOKING' | 'RESTAURANT_ORDER'; id: string; reference: string | null; status: string | null } | null
+  enriched: boolean
+}
+
+export type InvitationPagination = {
+  page: number
+  pageSize: number
+  total: number
+  totalPages: number
+  truncated: boolean
+}
+
+export type InvitationList = {
+  items: InvitationItem[]
+  pagination: InvitationPagination | null
+}
+
+export type InvitationFilters = {
+  status?: InvitationStatus
+  reviewType?: ReviewType
+  schedulingOrigin?: 'AUTOMATIC' | 'MANUAL' | 'UNKNOWN'
+  guestId?: string
+  scheduledFrom?: string
+  scheduledTo?: string
+  page?: number
+  pageSize?: number
 }
 
 export type InvitationCreateResult = {
@@ -198,15 +285,51 @@ export type InvitationCreateResult = {
 
 export type HistoricalIssue = { index: number; code: string }
 
+export type HistoricalRelationship = {
+  index: number
+  guest: 'NOT_ATTEMPTED'
+  transaction:
+    | { state: 'UNLINKED' }
+    | { state: 'NOT_CHECKED' }
+    | { state: 'LINKED'; kind: 'HOTEL_BOOKING' | 'RESTAURANT_ORDER'; id: string }
+    | { state: 'NOT_FOUND'; kind: 'HOTEL_BOOKING' | 'RESTAURANT_ORDER'; id: string }
+  existingReview: boolean | null
+}
+
 export type HistoricalPreview = {
   ready: number[]
   issues: HistoricalIssue[]
+  relationships: HistoricalRelationship[] | null
 }
 
 export type HistoricalCommit = {
   created: number
   invitationsSent: number
   published: number
+  relationships: HistoricalRelationship[] | null
+}
+
+export type GuestReviewItem = ReviewListItem & {
+  body: string | null
+  bodyKnown: boolean
+  replyText: string | null
+  replyKnown: boolean
+  ratings: ReviewRating[]
+}
+
+export type GuestStay = { id: string; status: string; checkIn: string | null; checkOut: string | null }
+export type GuestRestaurantOrder = { id: string; reference: string | null; status: string; completedAt: string | null }
+export type GuestRestaurantReservation = { id: string; reference: string | null; status: string; scheduledAt: string | null }
+
+export type GuestReviewHistory = {
+  guestId: string | null
+  guestDisplayName: string | null
+  items: GuestReviewItem[]
+  bookings: GuestStay[] | null
+  restaurantOrders: GuestRestaurantOrder[] | null
+  restaurantReservations: GuestRestaurantReservation[] | null
+  invitationsVisible: boolean | null
+  invitations: InvitationItem[] | null
 }
 
 export type HistoricalRow = {
@@ -281,9 +404,49 @@ export function reviewListSearch(filters: ReviewListFilters) {
   if (filters.from) params.set('from', filters.from)
   if (filters.to) params.set('to', filters.to)
   if (filters.guestId) params.set('guestId', filters.guestId)
+  if (filters.search) params.set('search', filters.search)
   params.set('page', String(filters.page))
   params.set('pageSize', String(filters.pageSize))
   return params.toString()
+}
+
+export function reviewSearchParam(value: string | undefined): { search?: string; error?: string } {
+  if (!value) return {}
+  const collapsed = value.trim().replace(/\s+/g, ' ')
+  if (!collapsed) return {}
+  if (collapsed.length > REVIEW_SEARCH_MAX_LENGTH) {
+    return { error: `Пошук має бути не довшим за ${REVIEW_SEARCH_MAX_LENGTH} символів.` }
+  }
+  return { search: collapsed }
+}
+
+export function invitationListSearch(filters: InvitationFilters, enriched: boolean) {
+  const params = new URLSearchParams()
+  if (filters.status) params.set('status', filters.status)
+  if (!enriched) return params.toString()
+  if (filters.reviewType) params.set('reviewType', filters.reviewType)
+  if (filters.schedulingOrigin) params.set('schedulingOrigin', filters.schedulingOrigin)
+  if (filters.guestId) params.set('guestId', filters.guestId)
+  if (filters.scheduledFrom) params.set('scheduledFrom', filters.scheduledFrom)
+  if (filters.scheduledTo) params.set('scheduledTo', filters.scheduledTo)
+  const page = filters.page && filters.page > 0 ? filters.page : 1
+  const pageSize = Math.min(INVITATION_MAX_PAGE_SIZE, Math.max(1, filters.pageSize ?? INVITATION_MAX_PAGE_SIZE))
+  params.set('page', String(page))
+  params.set('pageSize', String(pageSize))
+  return params.toString()
+}
+
+export function utcDayInstant(value: string) {
+  return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00.000Z` : undefined
+}
+
+const GUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+
+export function invitationGuestFilter(value: string) {
+  const trimmed = value.trim()
+  if (!trimmed) return { guestId: undefined as string | undefined, error: undefined as string | undefined }
+  if (!GUEST_UUID.test(trimmed)) return { guestId: undefined, error: 'Ідентифікатор гостя має бути UUID.' }
+  return { guestId: trimmed, error: undefined }
 }
 
 export function manualInvitationBody(input: { bookingId: string; restaurantOrderId: string }) {
@@ -317,15 +480,28 @@ export function parseReviewAnalytics(body: unknown): ReviewAnalytics | null {
   const restaurantInternal = parseBucket(body.restaurantInternal)
   const restaurantChoice = parseBucket(body.restaurantChoice)
   if (!hotel || !restaurantInternal || !restaurantChoice) return null
-  return { hotel, restaurantInternal, restaurantChoice }
+  return {
+    hotel,
+    restaurantInternal,
+    restaurantChoice,
+    population: body.population === 'ALL_PUBLICATION_STATUSES' ? 'ALL_PUBLICATION_STATUSES' : null,
+    coverage: parseCoverage(body.coverage),
+    publicationStatus: parseCountMap(body.publicationStatus),
+    origin: parseCountMap(body.origin),
+    transactionSource: parseCountMap(body.transactionSource),
+    replies: parseReplies(body.replies),
+    scales: parseScales(body.scales),
+  }
 }
 
 export function parseReviewList(body: unknown): ReviewListPage | null {
   if (!isRecord(body) || !Array.isArray(body.items) || !isRecord(body.pagination)) return null
   const items: ReviewListItem[] = []
+  let supportsSearch = false
   for (const item of body.items) {
     const parsed = parseReviewListItem(item)
     if (!parsed) return null
+    if (isRecord(item) && reviewEnrichmentPresent(item)) supportsSearch = true
     items.push(parsed)
   }
   const pagination = body.pagination
@@ -334,6 +510,7 @@ export function parseReviewList(body: unknown): ReviewListPage | null {
   }
   return {
     items,
+    supportsSearch,
     pagination: {
       page: pagination.page,
       pageSize: pagination.pageSize,
@@ -363,26 +540,40 @@ export function parseReviewDetail(body: unknown): ReviewDetail | null {
   return { ...item, body: body.body, replyText: body.replyText, ratings }
 }
 
-export function parseGuestReviews(body: unknown): { items: ReviewListItem[] } | null {
+export function parseGuestReviews(body: unknown): GuestReviewHistory | null {
   if (!isRecord(body) || !Array.isArray(body.items)) return null
-  const items: ReviewListItem[] = []
+  const items: GuestReviewItem[] = []
   for (const item of body.items) {
-    const parsed = parseReviewListItem(item)
+    const parsed = parseGuestReviewItem(item)
     if (!parsed) return null
     items.push(parsed)
   }
-  return { items }
+  const invitationsVisible = typeof body.invitationsVisible === 'boolean' ? body.invitationsVisible : null
+  let invitations: InvitationItem[] | null = null
+  if (invitationsVisible !== false && 'invitations' in body && body.invitations != null) {
+    const parsed = parseInvitationArray(body.invitations)
+    if (!parsed) return null
+    invitations = parsed
+  } else if (invitationsVisible === true && body.invitations === null) {
+    invitations = []
+  }
+  return {
+    guestId: typeof body.guestId === 'string' ? body.guestId : null,
+    guestDisplayName: typeof body.guestDisplayName === 'string' ? body.guestDisplayName : null,
+    items,
+    bookings: parseGuestStays(body.bookings),
+    restaurantOrders: parseGuestOrders(body.restaurantOrders),
+    restaurantReservations: parseGuestReservations(body.restaurantReservations),
+    invitationsVisible,
+    invitations,
+  }
 }
 
-export function parseInvitations(body: unknown): { items: InvitationItem[] } | null {
+export function parseInvitations(body: unknown): InvitationList | null {
   if (!isRecord(body) || !Array.isArray(body.items)) return null
-  const items: InvitationItem[] = []
-  for (const item of body.items) {
-    const parsed = parseInvitation(item)
-    if (!parsed) return null
-    items.push(parsed)
-  }
-  return { items }
+  const items = parseInvitationArray(body.items)
+  if (!items) return null
+  return { items, pagination: parseInvitationPagination(body.pagination) }
 }
 
 export function parseInvitation(body: unknown): InvitationItem | null {
@@ -398,6 +589,7 @@ export function parseInvitation(body: unknown): InvitationItem | null {
   if (!(body.restaurantOrderId === null || typeof body.restaurantOrderId === 'string')) return null
   const schedulingOrigin = schedulingOriginOf(body.schedulingOrigin)
   if (schedulingOrigin === undefined) return null
+  const enriched = invitationEnrichmentPresent(body)
   return {
     id: body.id,
     reviewType,
@@ -411,6 +603,15 @@ export function parseInvitation(body: unknown): InvitationItem | null {
     bookingId: body.bookingId,
     restaurantOrderId: body.restaurantOrderId,
     schedulingOrigin,
+    sentAt: optionalInstant(body, 'sentAt'),
+    expiresAt: optionalInstant(body, 'expiresAt'),
+    completedAt: optionalInstant(body, 'completedAt'),
+    guestId: optionalText(body, 'guestId'),
+    guestDisplayName: optionalText(body, 'guestDisplayName'),
+    channel: optionalText(body, 'channel'),
+    reviewId: optionalText(body, 'reviewId'),
+    transaction: parseInvitationTransaction(body.transaction),
+    enriched,
   }
 }
 
@@ -434,12 +635,16 @@ export function parseHistoricalPreview(body: unknown): HistoricalPreview | null 
     if (!isRecord(issue) || !isInt(issue.index) || typeof issue.code !== 'string') return null
     issues.push({ index: issue.index, code: issue.code })
   }
-  return { ready: body.ready, issues }
+  const relationships = parseRelationships(body.relationships)
+  if (relationships === undefined) return null
+  return { ready: body.ready, issues, relationships }
 }
 
 export function parseHistoricalCommit(body: unknown): HistoricalCommit | null {
   if (!isRecord(body) || !isInt(body.created) || !isInt(body.invitationsSent) || !isInt(body.published)) return null
-  return { created: body.created, invitationsSent: body.invitationsSent, published: body.published }
+  const relationships = parseRelationships(body.relationships)
+  if (relationships === undefined) return null
+  return { created: body.created, invitationsSent: body.invitationsSent, published: body.published, relationships }
 }
 
 export function parseChoiceStatus(body: unknown): ChoiceStatus | null {
@@ -546,10 +751,210 @@ function parseReviewListItem(value: unknown): ReviewListItem | null {
     scaleMin: value.scaleMin,
     scaleMax: value.scaleMax,
     guestId: value.guestId,
+    guestDisplayName: optionalText(value, 'guestDisplayName'),
+    commentExcerpt: optionalText(value, 'commentExcerpt'),
     bookingId: value.bookingId,
     restaurantOrderId: value.restaurantOrderId,
+    restaurantReservationId: optionalText(value, 'restaurantReservationId'),
+    transaction: parseReviewTransaction(value.transaction),
+    hasAdministratorReply: typeof value.hasAdministratorReply === 'boolean' ? value.hasAdministratorReply : null,
+    invitationChannel: optionalText(value, 'invitationChannel'),
     sourceCreatedAt: value.sourceCreatedAt,
+    createdAt: optionalInstant(value, 'createdAt'),
+    publishedAt: optionalInstant(value, 'publishedAt'),
+    repliedAt: optionalInstant(value, 'repliedAt'),
   }
+}
+
+function reviewEnrichmentPresent(value: Record<string, unknown>) {
+  return 'guestDisplayName' in value || 'commentExcerpt' in value || 'hasAdministratorReply' in value || 'transaction' in value || 'invitationChannel' in value
+}
+
+function invitationEnrichmentPresent(value: Record<string, unknown>) {
+  return 'sentAt' in value || 'guestDisplayName' in value || 'channel' in value || 'reviewId' in value || 'completedAt' in value
+}
+
+function optionalText(value: Record<string, unknown>, key: string) {
+  const field = value[key]
+  return typeof field === 'string' ? field : null
+}
+
+function optionalInstant(value: Record<string, unknown>, key: string) {
+  const field = value[key]
+  return typeof field === 'string' ? field : null
+}
+
+function parseReviewTransaction(value: unknown): ReviewTransaction | null {
+  if (!isRecord(value) || typeof value.id !== 'string') return null
+  if (value.kind !== 'HOTEL_BOOKING' && value.kind !== 'RESTAURANT_ORDER' && value.kind !== 'RESTAURANT_RESERVATION') return null
+  if (!isNullableString(value.reference) || !isNullableString(value.status) || !isNullableString(value.startsAt) || !isNullableString(value.endsAt)) return null
+  return {
+    kind: value.kind,
+    id: value.id,
+    reference: value.reference,
+    status: value.status,
+    startsAt: value.startsAt,
+    endsAt: value.endsAt,
+  }
+}
+
+function parseInvitationTransaction(value: unknown): InvitationItem['transaction'] {
+  if (!isRecord(value) || typeof value.id !== 'string') return null
+  if (value.kind !== 'HOTEL_BOOKING' && value.kind !== 'RESTAURANT_ORDER') return null
+  if (!isNullableString(value.reference) || !isNullableString(value.status)) return null
+  return { kind: value.kind, id: value.id, reference: value.reference, status: value.status }
+}
+
+function parseInvitationArray(value: unknown): InvitationItem[] | null {
+  if (!Array.isArray(value)) return null
+  const items: InvitationItem[] = []
+  for (const item of value) {
+    const parsed = parseInvitation(item)
+    if (!parsed) return null
+    items.push(parsed)
+  }
+  return items
+}
+
+function parseInvitationPagination(value: unknown): InvitationPagination | null {
+  if (!isRecord(value)) return null
+  if (!isInt(value.page) || !isInt(value.pageSize) || !isInt(value.total) || !isInt(value.totalPages) || typeof value.truncated !== 'boolean') {
+    return null
+  }
+  return { page: value.page, pageSize: value.pageSize, total: value.total, totalPages: value.totalPages, truncated: value.truncated }
+}
+
+function parseGuestReviewItem(value: unknown): GuestReviewItem | null {
+  const item = parseReviewListItem(value)
+  if (!item || !isRecord(value)) return null
+  const ratings = parseRatings(value.ratings)
+  return {
+    ...item,
+    body: typeof value.body === 'string' ? value.body : null,
+    bodyKnown: 'body' in value,
+    replyText: typeof value.replyText === 'string' ? value.replyText : null,
+    replyKnown: 'replyText' in value,
+    ratings: ratings ?? [],
+  }
+}
+
+function parseRatings(value: unknown): ReviewRating[] | null {
+  if (!Array.isArray(value)) return null
+  const ratings: ReviewRating[] = []
+  for (const rating of value) {
+    if (!isRecord(rating) || typeof rating.criterion !== 'string') return null
+    if (!isInt(rating.value) || !isInt(rating.scaleMin) || !isInt(rating.scaleMax)) return null
+    ratings.push({ criterion: rating.criterion, value: rating.value, scaleMin: rating.scaleMin, scaleMax: rating.scaleMax })
+  }
+  return ratings
+}
+
+function parseGuestStays(value: unknown): GuestStay[] | null {
+  if (!Array.isArray(value)) return null
+  const rows: GuestStay[] = []
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.id !== 'string' || typeof row.status !== 'string') return null
+    if (!isNullableString(row.checkIn) || !isNullableString(row.checkOut)) return null
+    rows.push({ id: row.id, status: row.status, checkIn: row.checkIn, checkOut: row.checkOut })
+  }
+  return rows
+}
+
+function parseGuestOrders(value: unknown): GuestRestaurantOrder[] | null {
+  if (!Array.isArray(value)) return null
+  const rows: GuestRestaurantOrder[] = []
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.id !== 'string' || typeof row.status !== 'string') return null
+    if (!isNullableString(row.reference) || !isNullableString(row.completedAt)) return null
+    rows.push({ id: row.id, reference: row.reference, status: row.status, completedAt: row.completedAt })
+  }
+  return rows
+}
+
+function parseGuestReservations(value: unknown): GuestRestaurantReservation[] | null {
+  if (!Array.isArray(value)) return null
+  const rows: GuestRestaurantReservation[] = []
+  for (const row of value) {
+    if (!isRecord(row) || typeof row.id !== 'string' || typeof row.status !== 'string') return null
+    if (!isNullableString(row.reference) || !isNullableString(row.scheduledAt)) return null
+    rows.push({ id: row.id, reference: row.reference, status: row.status, scheduledAt: row.scheduledAt })
+  }
+  return rows
+}
+
+function parseCoverage(value: unknown): AnalyticsCoverage | null {
+  if (!isRecord(value) || typeof value.capped !== 'boolean' || typeof value.truncated !== 'boolean' || !isInt(value.counted)) return null
+  if (!(value.limit === null || isInt(value.limit))) return null
+  return { capped: value.capped, limit: value.limit, counted: value.counted, truncated: value.truncated }
+}
+
+function parseCountMap(value: unknown): Record<string, number> | null {
+  if (!isRecord(value)) return null
+  const counts: Record<string, number> = {}
+  for (const [key, count] of Object.entries(value)) {
+    if (!isInt(count)) return null
+    counts[key] = count
+  }
+  return counts
+}
+
+function parseReplies(value: unknown): ReviewAnalytics['replies'] {
+  if (!isRecord(value) || !isInt(value.withReply) || !isInt(value.withoutReply) || !isInt(value.denominator)) return null
+  return { withReply: value.withReply, withoutReply: value.withoutReply, denominator: value.denominator }
+}
+
+function parseScales(value: unknown): ReviewAnalytics['scales'] {
+  if (!isRecord(value)) return null
+  const hotel = parseScaleSeries(value.hotel)
+  const restaurantInternal = parseScaleSeries(value.restaurantInternal)
+  const restaurantChoice = parseScaleSeries(value.restaurantChoice)
+  if (!hotel || !restaurantInternal || !restaurantChoice) return null
+  return { hotel, restaurantInternal, restaurantChoice }
+}
+
+function parseScaleSeries(value: unknown): AnalyticsScaleSeries | null {
+  if (!isRecord(value) || !isInt(value.scaleMin) || !isInt(value.scaleMax) || typeof value.scaleLabel !== 'string' || !isInt(value.count)) return null
+  const distribution = parseCountMap(value.distribution)
+  if (!distribution || !Array.isArray(value.monthly)) return null
+  const monthly: AnalyticsScaleSeries['monthly'] = []
+  for (const point of value.monthly) {
+    if (!isRecord(point) || typeof point.month !== 'string' || !isInt(point.count)) return null
+    if (!(point.averageOverall === null || typeof point.averageOverall === 'string')) return null
+    monthly.push({ month: point.month, count: point.count, averageOverall: point.averageOverall })
+  }
+  return { scaleMin: value.scaleMin, scaleMax: value.scaleMax, scaleLabel: value.scaleLabel, count: value.count, distribution, monthly }
+}
+
+function parseRelationships(value: unknown): HistoricalRelationship[] | null | undefined {
+  if (value === undefined) return null
+  if (!Array.isArray(value)) return undefined
+  const rows: HistoricalRelationship[] = []
+  for (const row of value) {
+    const parsed = parseRelationship(row)
+    if (!parsed) return undefined
+    rows.push(parsed)
+  }
+  return rows
+}
+
+function parseRelationship(value: unknown): HistoricalRelationship | null {
+  if (!isRecord(value) || !isInt(value.index) || value.guest !== 'NOT_ATTEMPTED') return null
+  if (!(value.existingReview === null || typeof value.existingReview === 'boolean')) return null
+  const transaction = value.transaction
+  if (!isRecord(transaction)) return null
+  if (transaction.state === 'UNLINKED' || transaction.state === 'NOT_CHECKED') {
+    return { index: value.index, guest: 'NOT_ATTEMPTED', transaction: { state: transaction.state }, existingReview: value.existingReview }
+  }
+  if ((transaction.state === 'LINKED' || transaction.state === 'NOT_FOUND') && typeof transaction.id === 'string') {
+    if (transaction.kind !== 'HOTEL_BOOKING' && transaction.kind !== 'RESTAURANT_ORDER') return null
+    return {
+      index: value.index,
+      guest: 'NOT_ATTEMPTED',
+      transaction: { state: transaction.state, kind: transaction.kind, id: transaction.id },
+      existingReview: value.existingReview,
+    }
+  }
+  return null
 }
 
 function isNumberText(value: unknown): value is string | null {

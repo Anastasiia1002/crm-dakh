@@ -277,6 +277,55 @@ function cell(value: number | null) {
   return value === null ? '—' : formatCount(value)
 }
 
+export function ShareBars({ rows, empty }: { rows: { key: string; label: string; value: number }[]; empty: string }) {
+  const total = rows.reduce((sum, row) => sum + row.value, 0)
+  return (
+    <BarList
+      rows={rows.map((row) => ({ ...row, percent: total > 0 ? ((row.value / total) * 100).toFixed(0) : '0' }))}
+      empty={empty}
+    />
+  )
+}
+
+export function MonthTrend({ points }: { points: { month: string; count: number; averageOverall: string | null }[] }) {
+  if (points.length === 0) return <EmptyCopy>За місяцями даних немає.</EmptyCopy>
+  const max = Math.max(1, ...points.map((point) => point.count))
+  const width = 320
+  const height = 140
+  const step = points.length > 1 ? width / (points.length - 1) : width
+  const coords = points.map((point, index) => {
+    const x = points.length > 1 ? index * step : width / 2
+    const y = height - (point.count / max) * (height - 16) - 8
+    return { ...point, x, y }
+  })
+  const line = coords.map((point) => `${point.x},${point.y}`).join(' ')
+  return (
+    <div className="space-y-2">
+      <svg viewBox={`0 0 ${width} ${height + 8}`} role="img" aria-label="Кількість відгуків за місяцями" className="h-auto w-full">
+        {points.length > 1 ? <polyline fill="none" stroke="var(--primary)" strokeWidth="2" points={line} /> : null}
+        {coords.map((point) => (
+          <g key={point.month}>
+            <circle cx={point.x} cy={point.y} r="3" fill="var(--accent)">
+              <title>{`${point.month}: ${formatCount(point.count)}${point.averageOverall ? `, середня ${point.averageOverall}` : ''}`}</title>
+            </circle>
+          </g>
+        ))}
+      </svg>
+      <ul className="space-y-1 text-sm">
+        {points.map((point) => (
+          <li key={point.month} className="flex justify-between gap-3">
+            <span>{point.month}</span>
+            <span className="tabular-nums text-muted-foreground">
+              {formatCount(point.count)}
+              {point.averageOverall ? ` · ${point.averageOverall}` : ''}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
+
 function EmptyCopy({ children }: { children: ReactNode }) {
   return <p className={cn('text-sm text-muted-foreground')}>{children}</p>
 }

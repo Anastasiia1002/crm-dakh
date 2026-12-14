@@ -5,9 +5,10 @@ import {
   emptyReviewAnalytics,
   emptyReviewList,
   sampleChoiceRuns,
-  sampleGuestReviews,
+  sampleGuestHistory,
   sampleHistoricalCommit,
   sampleHistoricalPreview,
+  sampleInvitationPagination,
   sampleInvitations,
   sampleReviewAnalytics,
   sampleReviewDetail,
@@ -59,12 +60,12 @@ export function ReviewsModulePreview() {
       {screen === 'list' ? <ReviewsListPage page={sampleReviewList} /> : null}
       {screen === 'list-empty' ? <ReviewsListPage page={emptyReviewList} /> : null}
       {screen === 'detail' ? <ReviewDetailPage review={sampleReviewDetail} /> : null}
-      {screen === 'invitations' ? <ReviewInvitationsPage items={sampleInvitations} /> : null}
+      {screen === 'invitations' ? <ReviewInvitationsPage items={sampleInvitations} pagination={sampleInvitationPagination} /> : null}
       {screen === 'import' ? <ReviewImportPage preview={sampleHistoricalPreview} committed={sampleHistoricalCommit} /> : null}
       {screen === 'import-confirm' ? <ReviewImportPage preview={sampleHistoricalPreview} confirmOpen /> : null}
       {screen === 'guest' ? (
         <div className="max-w-3xl">
-          <GuestReviewsSection guestId="guest-demo" items={sampleGuestReviews} />
+          <GuestReviewsSection guestId="guest-demo" history={{ ...sampleGuestHistory, invitations: sampleInvitations.slice(0, 2) }} />
         </div>
       ) : null}
       {screen === 'choice' ? <ChoiceStatusPage status={choiceNotConfigured} runs={sampleChoiceRuns} /> : null}
