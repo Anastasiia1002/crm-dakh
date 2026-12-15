@@ -1,21 +1,24 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
+import { useBlocker, useSearchParams } from 'react-router-dom'
 import { Controller, useForm, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
-import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { Pagination } from '@/components/ui/pagination'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/ui/page-header'
+import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hasPermission } from '@/lib/permissions'
 import { EmptyState, LoadingState, SectionHeading } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
+import { EmailTemplatesPanel } from '@/pages/settings/EmailTemplatesPage'
 import {
   useAdminCancellationPolicies,
   useCreateAdminCancellationPolicy,
@@ -117,31 +120,87 @@ const POLICY_PAGE_SIZE = 20
 const MONEY_RE = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
 const PERCENT_RE = /^(?:0|[1-9]\d{0,2})(?:\.\d{1,2})?$/
 
+const SETTINGS_TABS = [
+  { id: 'general', label: 'Загальні' },
+  { id: 'booking', label: 'Бронювання' },
+  { id: 'email', label: 'Шаблони листів' },
+  { id: 'integrations', label: 'Інтеграції' },
+] as const
+
+type SettingsTab = (typeof SETTINGS_TABS)[number]['id']
+
+function parseSettingsTab(value: string | null): SettingsTab {
+  return SETTINGS_TABS.some((tab) => tab.id === value) ? (value as SettingsTab) : 'general'
+}
+
 export function SettingsPage() {
   const { user } = useAuth()
   const canEdit = hasPermission(user, 'settings.update')
   const canEditPolicies = canManageRates(user)
-  const hotel = useHotelSettings()
-  const booking = useHotelBookingSettings()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const requestedTab = searchParams.get('tab')
+  const tab = parseSettingsTab(requestedTab)
+  const hotel = useHotelSettings({ enabled: tab === 'general' || tab === 'integrations' })
+  const booking = useHotelBookingSettings({ enabled: tab === 'booking' })
   const [policyPage, setPolicyPage] = useState(1)
-  const policies = useAdminCancellationPolicies({ page: policyPage, limit: POLICY_PAGE_SIZE })
+  const policies = useAdminCancellationPolicies({ page: policyPage, limit: POLICY_PAGE_SIZE }, { enabled: tab === 'booking' })
   const [editing, setEditing] = useState<CancellationPolicy | 'new' | null>(null)
-  const waiting = !hotel.data && !booking.data && (hotel.isLoading || booking.isLoading)
+  const [hotelDirty, setHotelDirty] = useState(false)
+  const [bookingDirty, setBookingDirty] = useState(false)
+  const onHotelDirty = useCallback((dirty: boolean) => setHotelDirty(dirty), [])
+  const onBookingDirty = useCallback((dirty: boolean) => setBookingDirty(dirty), [])
+  const sectionDirty = (tab === 'general' && hotelDirty) || (tab === 'booking' && (bookingDirty || editing !== null))
+  const blocker = useBlocker(sectionDirty)
+
+  useEffect(() => {
+    if (requestedTab === tab) return
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', tab)
+    setSearchParams(next, { replace: true })
+  }, [requestedTab, searchParams, setSearchParams, tab])
+
+  useEffect(() => {
+    if (!sectionDirty) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [sectionDirty])
+
+  function onTabChange(next: string) {
+    if (next === tab) return
+    const params = new URLSearchParams(searchParams)
+    params.set('tab', next)
+    setSearchParams(params)
+  }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className={tab === 'email' ? 'max-w-6xl space-y-6' : 'max-w-3xl space-y-6'}>
       <PageHeader
         title="Налаштування"
         description="Кожен розділ зберігається окремо. Помилки форми лишаються в полях після невдалого збереження."
       />
-      {waiting ? <LoadingState /> : null}
-      {hotel.isError ? <LoadError onRetry={() => void hotel.refetch()} /> : null}
-      {hotel.data ? <HotelForm hotel={hotel.data} canEdit={canEdit} /> : null}
-      {!waiting && booking.isLoading && !booking.data ? <LoadingState /> : null}
-      {booking.isError ? <LoadError onRetry={() => void booking.refetch()} /> : null}
-      {booking.data ? <BookingSettingsForm settings={booking.data} canEdit={canEdit} /> : null}
+      <Tabs value={tab} onValueChange={onTabChange}>
+        <TabsList aria-label="Розділи налаштувань">
+          {SETTINGS_TABS.map((item) => (
+            <TabsTrigger key={item.id} value={item.id}>
+              {item.label}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
+      {tab === 'general' && !hotel.data && hotel.isLoading ? <LoadingState /> : null}
+      {tab === 'general' && hotel.isError ? <LoadError onRetry={() => void hotel.refetch()} /> : null}
+      {tab === 'general' && hotel.data ? <HotelForm hotel={hotel.data} canEdit={canEdit} onDirtyChange={onHotelDirty} /> : null}
+      {tab === 'booking' && !booking.data && booking.isLoading ? <LoadingState /> : null}
+      {tab === 'booking' && booking.isError ? <LoadError onRetry={() => void booking.refetch()} /> : null}
+      {tab === 'booking' && booking.data ? (
+        <BookingSettingsForm settings={booking.data} canEdit={canEdit} onDirtyChange={onBookingDirty} />
+      ) : null}
 
-      <section className="rounded-md border border-border bg-surface px-4 py-4">
+      {tab === 'booking' ? <section className="rounded-md border border-border bg-surface px-4 py-4">
         <SectionHeading
           title="Правила скасування"
           action={
@@ -202,9 +261,13 @@ export function SettingsPage() {
           total={policies.data?.pagination.total ?? 0}
           onPageChange={setPolicyPage}
         />
-      </section>
+      </section> : null}
 
-      <section className="rounded-md border border-border bg-surface px-4 py-4">
+      {tab === 'email' ? <EmailTemplatesPanel embedded /> : null}
+
+      {tab === 'integrations' ? <section className="rounded-md border border-border bg-surface px-4 py-4">
+        {hotel.isLoading && !hotel.data ? <LoadingState /> : null}
+        {hotel.isError ? <LoadError onRetry={() => void hotel.refetch()} /> : null}
         <h2 className="font-serif text-[1.4rem] font-medium">Оплата</h2>
         <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
           Онлайн-оплата ще не підключена. У бронюваннях уже є статус і спосіб оплати, тож платіжного провайдера можна
@@ -220,7 +283,29 @@ export function SettingsPage() {
             <dd>Не підключено</dd>
           </div>
         </dl>
-      </section>
+      </section> : null}
+
+      <Dialog
+        open={blocker.state === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open && blocker.state === 'blocked') blocker.reset()
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Є незбережені зміни</DialogTitle>
+            <DialogDescription>Якщо піти зараз, зміни не збережуться.</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => blocker.state === 'blocked' && blocker.reset()}>
+              Лишитися
+            </Button>
+            <Button type="button" onClick={() => blocker.state === 'blocked' && blocker.proceed()}>
+              Вийти без збереження
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <PolicyDialog
         open={editing !== null}
@@ -232,7 +317,15 @@ export function SettingsPage() {
   )
 }
 
-function HotelForm({ hotel, canEdit }: { hotel: HotelSettings; canEdit: boolean }) {
+function HotelForm({
+  hotel,
+  canEdit,
+  onDirtyChange,
+}: {
+  hotel: HotelSettings
+  canEdit: boolean
+  onDirtyChange: (dirty: boolean) => void
+}) {
   const update = useUpdateHotelSettings()
   const form = useForm<HotelFormValues>({
     resolver: zodResolver(hotelSchema),
@@ -252,6 +345,11 @@ function HotelForm({ hotel, canEdit }: { hotel: HotelSettings; canEdit: boolean 
       checkOutTime: hotel.checkOutTime ?? '',
     },
   })
+
+  useEffect(() => {
+    onDirtyChange(form.formState.isDirty)
+    return () => onDirtyChange(false)
+  }, [form.formState.isDirty, onDirtyChange])
 
   return (
     <section className="rounded-md border border-border bg-surface px-4 py-4">
@@ -350,7 +448,15 @@ function HotelForm({ hotel, canEdit }: { hotel: HotelSettings; canEdit: boolean 
   )
 }
 
-function BookingSettingsForm({ settings, canEdit }: { settings: HotelBookingSettings; canEdit: boolean }) {
+function BookingSettingsForm({
+  settings,
+  canEdit,
+  onDirtyChange,
+}: {
+  settings: HotelBookingSettings
+  canEdit: boolean
+  onDirtyChange: (dirty: boolean) => void
+}) {
   const update = useUpdateHotelBookingSettings()
   const form = useForm<BookingFormValues>({
     resolver: zodResolver(bookingSchema),
@@ -368,6 +474,11 @@ function BookingSettingsForm({ settings, canEdit }: { settings: HotelBookingSett
   })
   const reservationMinutes = form.watch('instagramReservationMinutes')
   const reservationReadable = readableReservationMinutes(reservationMinutes)
+
+  useEffect(() => {
+    onDirtyChange(form.formState.isDirty)
+    return () => onDirtyChange(false)
+  }, [form.formState.isDirty, onDirtyChange])
 
   return (
     <section className="rounded-md border border-border bg-surface px-4 py-4">
