@@ -407,10 +407,11 @@ export function useUpdateAdminRatePlan() {
   })
 }
 
-export function useAdminCancellationPolicies(query: CancellationPolicyListQuery = {}) {
+export function useAdminCancellationPolicies(query: CancellationPolicyListQuery = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['admin-cancellation-policies', query],
     queryFn: () => listCancellationPolicies(query),
+    enabled: options?.enabled ?? true,
   })
 }
 
@@ -649,8 +650,13 @@ export function useDeletePromo() {
   })
 }
 
-export function useHotelSettings() {
-  return useQuery({ queryKey: ['hotel-settings'], queryFn: getHotelSettings, staleTime: CATALOG_STALE_TIME })
+export function useHotelSettings(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ['hotel-settings'],
+    queryFn: getHotelSettings,
+    staleTime: CATALOG_STALE_TIME,
+    enabled: options?.enabled ?? true,
+  })
 }
 
 export function useUpdateHotelSettings() {
@@ -663,11 +669,12 @@ export function useUpdateHotelSettings() {
   })
 }
 
-export function useHotelBookingSettings() {
+export function useHotelBookingSettings(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['hotel-booking-settings'],
     queryFn: getHotelBookingSettings,
     staleTime: CATALOG_STALE_TIME,
+    enabled: options?.enabled ?? true,
   })
 }
 

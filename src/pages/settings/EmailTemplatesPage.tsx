@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useBlocker } from 'react-router-dom'
+import { Link, Navigate, useBlocker } from 'react-router-dom'
 import { toast } from 'sonner'
 import {
   getEmailBranding,
@@ -51,6 +51,10 @@ function sameContent(left: Draft, right: Draft) {
 }
 
 export function EmailTemplatesPage() {
+  return <Navigate to="/admin/settings?tab=email" replace />
+}
+
+export function EmailTemplatesPanel({ embedded = false }: { embedded?: boolean }) {
   const { user } = useAuth()
   const canRead = hasPermission(user, 'settings.read')
   const canEdit = hasPermission(user, 'settings.update')
@@ -97,15 +101,21 @@ export function EmailTemplatesPage() {
 
   return (
     <div className="max-w-6xl space-y-6">
-      <PageHeader
-        title="Шаблони листів"
-        description="Тексти наявних листів DAKH. Посилання безпеки, коди та адреси кнопок формує система."
-        actions={
-          <Button variant="outline" asChild>
-            <Link to="/admin/settings">До налаштувань</Link>
-          </Button>
-        }
-      />
+      {embedded ? (
+        <p className="max-w-3xl text-sm text-muted-foreground">
+          Тексти наявних листів DAKH. Посилання безпеки, коди та адреси кнопок формує система.
+        </p>
+      ) : (
+        <PageHeader
+          title="Шаблони листів"
+          description="Тексти наявних листів DAKH. Посилання безпеки, коди та адреси кнопок формує система."
+          actions={
+            <Button variant="outline" asChild>
+              <Link to="/admin/settings">До налаштувань</Link>
+            </Button>
+          }
+        />
+      )}
       <Tabs
         value={audience}
         onValueChange={(value) => {
