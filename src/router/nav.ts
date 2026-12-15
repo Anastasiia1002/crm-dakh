@@ -45,6 +45,7 @@ export function titleForPath(pathname: string) {
   if (pathname.startsWith('/admin/bookings/')) return 'Бронювання'
   if (pathname.startsWith('/admin/inquiries/')) return 'Запит'
   if (pathname === '/admin/profile') return 'Мій профіль'
+  if (pathname.startsWith('/admin/settings/email-templates')) return 'Шаблони листів'
   if (pathname.startsWith('/admin/guests/')) return 'Клієнт'
   const item = [...primaryNav, ...secondaryNav].find((entry) =>
     entry.end ? pathname === entry.to : pathname === entry.to || pathname.startsWith(`${entry.to}/`),

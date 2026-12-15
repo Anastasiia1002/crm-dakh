@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Link } from 'react-router-dom'
 import { useState } from 'react'
 import { Controller, useForm, type FieldValues, type Path, type UseFormReturn } from 'react-hook-form'
 import { toast } from 'sonner'
@@ -134,6 +135,19 @@ export function SettingsPage() {
         title="Налаштування"
         description="Кожен розділ зберігається окремо. Помилки форми лишаються в полях після невдалого збереження."
       />
+      <section className="rounded-md border border-border bg-surface px-4 py-4">
+        <SectionHeading
+          title="Шаблони листів"
+          action={
+            <Button variant="outline" asChild>
+              <Link to="/admin/settings/email-templates">Відкрити</Link>
+            </Button>
+          }
+        />
+        <p className="max-w-xl text-sm text-muted-foreground">
+          Тексти листів гостям і співробітникам, а також спільне оформлення. Назва, телефон і пошта готелю лишаються в картці вище.
+        </p>
+      </section>
       {waiting ? <LoadingState /> : null}
       {hotel.isError ? <LoadError onRetry={() => void hotel.refetch()} /> : null}
       {hotel.data ? <HotelForm hotel={hotel.data} canEdit={canEdit} /> : null}
