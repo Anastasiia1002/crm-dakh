@@ -9,6 +9,7 @@ import {
   NotebookPen,
   Settings,
   Tags,
+  Star,
   Ticket,
   Users,
   type LucideIcon,
@@ -32,6 +33,7 @@ export const primaryNav: NavItem[] = [
   { to: '/admin/rates', label: 'Ціни', icon: Tags },
   { to: '/admin/services', label: 'Послуги', icon: ConciergeBell },
   { to: '/admin/promo-codes', label: 'Промокоди', icon: Ticket },
+  { to: '/admin/reviews', label: 'Відгуки', icon: Star },
 ]
 
 export const secondaryNav: NavItem[] = [

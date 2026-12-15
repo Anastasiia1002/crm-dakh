@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { hasPermission } from './permissions.ts'
 
 const page = readFileSync(new URL('../pages/settings/SettingsPage.tsx', import.meta.url), 'utf8')
 const types = readFileSync(new URL('../types/index.ts', import.meta.url), 'utf8')
@@ -17,7 +18,14 @@ assert.match(page, /notifySettingsError/)
 assert.equal(page.includes('localStorage'), false)
 assert.match(page, /sm:grid-cols-2/)
 assert.match(page, /sm:col-span-2/)
-assert.match(page, /user\?\.role === 'owner' \|\| user\?\.role === 'admin'/)
+assert.match(page, /const canEdit = hasPermission\(user, 'settings\.update'\)/)
+assert.doesNotMatch(page, /user\?\.role === 'owner' \|\| user\?\.role === 'admin'/)
+assert.equal(hasPermission('owner', 'settings.update'), true)
+assert.equal(hasPermission('admin', 'settings.update'), true)
+assert.equal(hasPermission('manager', 'settings.update'), false)
+assert.equal(hasPermission('receptionist', 'settings.update'), false)
+assert.equal(hasPermission({ role: 'admin', permissions: ['settings.read'] }, 'settings.update'), false)
+assert.equal(hasPermission({ role: 'receptionist', permissions: ['settings.update'] }, 'settings.update'), true)
 assert.match(types, /contactInboxEmail: string \| null/)
 assert.match(types, /contactInboxEmail\?: string/)
 assert.match(api, /method: 'PATCH'/)

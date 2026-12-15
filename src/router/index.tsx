@@ -25,6 +25,14 @@ const ServicesPage = lazy(async () => ({ default: (await import('@/pages/service
 const PromoCodesPage = lazy(async () => ({ default: (await import('@/pages/promo-codes/PromoCodesPage')).PromoCodesPage }))
 const SettingsPage = lazy(async () => ({ default: (await import('@/pages/settings/SettingsPage')).SettingsPage }))
 const EmailTemplatesPage = lazy(async () => ({ default: (await import('@/pages/settings/EmailTemplatesPage')).EmailTemplatesPage }))
+const ReviewsLayout = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewsLayout')).ReviewsLayout }))
+const ReviewsOverviewPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewsOverviewPage')).ReviewsOverviewPage }))
+const ReviewsListPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewsListPage')).ReviewsListPage }))
+const ReviewDetailPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewDetailPage')).ReviewDetailPage }))
+const ReviewInvitationsPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewInvitationsPage')).ReviewInvitationsPage }))
+const ReviewImportPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewImportPage')).ReviewImportPage }))
+const ReviewSettingsPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewSettingsPage')).ReviewSettingsPage }))
+const ChoiceStatusPage = lazy(async () => ({ default: (await import('@/pages/reviews/ChoiceStatusPage')).ChoiceStatusPage }))
 const UsersPage = lazy(async () => ({ default: (await import('@/pages/users/UsersPage')).UsersPage }))
 const AuditPage = lazy(async () => ({ default: (await import('@/pages/audit/AuditPage')).AuditPage }))
 const ProfilePage = lazy(async () => ({ default: (await import('@/pages/users/ProfilePage')).ProfilePage }))
@@ -91,12 +99,43 @@ export const router = createBrowserRouter(
         { path: 'promo-codes', element: <PromoCodesPage /> },
         { path: 'settings', element: <SettingsPage /> },
         { path: 'settings/email-templates', element: <EmailTemplatesPage /> },
+        {
+          path: 'reviews',
+          element: <ReviewsLayout />,
+          children: [
+            { index: true, element: <ReviewsOverviewPage /> },
+            { path: 'all', element: <ReviewsListPage /> },
+            { path: 'all/:id', element: <ReviewDetailPage /> },
+            { path: 'invitations', element: <ReviewInvitationsPage /> },
+            { path: 'import', element: <ReviewImportPage /> },
+            { path: 'settings', element: <ReviewSettingsPage /> },
+            { path: 'choice', element: <ChoiceStatusPage /> },
+          ],
+        },
         { path: 'users', element: <UsersPage /> },
         { path: 'audit', element: <AuditPage /> },
         { path: 'profile', element: <ProfilePage /> },
         { path: '*', element: <NotFoundPage /> },
       ],
     },
+    ...(import.meta.env.DEV
+      ? [
+          {
+            path: '/preview/review-settings',
+            lazy: async () => {
+              const module = await import('@/pages/reviews/ReviewSettingsPreview')
+              return { Component: module.ReviewSettingsPreview }
+            },
+          },
+          {
+            path: '/preview/reviews',
+            lazy: async () => {
+              const module = await import('@/pages/reviews/ReviewsModulePreview')
+              return { Component: module.ReviewsModulePreview }
+            },
+          },
+        ]
+      : []),
     { path: '/', element: <Navigate to="/admin" replace /> },
     { path: '*', element: <Navigate to="/admin" replace /> },
       ],
