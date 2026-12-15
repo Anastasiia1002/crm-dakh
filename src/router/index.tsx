@@ -24,6 +24,7 @@ const RatesPage = lazy(async () => ({ default: (await import('@/pages/rates/Rate
 const ServicesPage = lazy(async () => ({ default: (await import('@/pages/services/ServicesPage')).ServicesPage }))
 const PromoCodesPage = lazy(async () => ({ default: (await import('@/pages/promo-codes/PromoCodesPage')).PromoCodesPage }))
 const SettingsPage = lazy(async () => ({ default: (await import('@/pages/settings/SettingsPage')).SettingsPage }))
+const EmailTemplatesPage = lazy(async () => ({ default: (await import('@/pages/settings/EmailTemplatesPage')).EmailTemplatesPage }))
 const UsersPage = lazy(async () => ({ default: (await import('@/pages/users/UsersPage')).UsersPage }))
 const AuditPage = lazy(async () => ({ default: (await import('@/pages/audit/AuditPage')).AuditPage }))
 const ProfilePage = lazy(async () => ({ default: (await import('@/pages/users/ProfilePage')).ProfilePage }))
@@ -89,6 +90,7 @@ export const router = createBrowserRouter(
         { path: 'services', element: <ServicesPage /> },
         { path: 'promo-codes', element: <PromoCodesPage /> },
         { path: 'settings', element: <SettingsPage /> },
+        { path: 'settings/email-templates', element: <EmailTemplatesPage /> },
         { path: 'users', element: <UsersPage /> },
         { path: 'audit', element: <AuditPage /> },
         { path: 'profile', element: <ProfilePage /> },
