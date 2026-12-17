@@ -2,6 +2,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { MobileCard, MobileCardDetail, MobileCardDetails, MobileCardHeader, MobileList } from '@/components/ui/mobile-list'
 import { guestPib, type AdminGuestListItem } from '@/lib/admin-guests'
+import { guestSourceSummary } from '@/lib/choice-identities'
 import { formatCount, formatDate } from '@/lib/format'
 
 export function GuestTable({ guests }: { guests: AdminGuestListItem[] }) {
@@ -14,6 +15,7 @@ export function GuestTable({ guests }: { guests: AdminGuestListItem[] }) {
           <TableHeader>
             <TableRow>
               <TableHead>ПІБ</TableHead>
+              <TableHead>Джерело</TableHead>
               <TableHead>Телефон</TableHead>
               <TableHead>Візити</TableHead>
               <TableHead>Останній візит</TableHead>
@@ -41,6 +43,7 @@ export function GuestTable({ guests }: { guests: AdminGuestListItem[] }) {
                   <TableCell>
                     <span className="font-medium">{name}</span>
                   </TableCell>
+                  <TableCell className="text-muted-foreground">{guestSourceSummary(guest.sources)}</TableCell>
                   <TableCell className="text-muted-foreground">{guest.phone || '—'}</TableCell>
                   <TableCell className="tabular-nums">{formatCount(guest.visitCount)}</TableCell>
                   <TableCell>{guest.lastVisit ? formatDate(guest.lastVisit) : '—'}</TableCell>
@@ -65,6 +68,7 @@ export function GuestTable({ guests }: { guests: AdminGuestListItem[] }) {
               >
                 <MobileCardHeader title={name} />
                 <MobileCardDetails>
+                  <MobileCardDetail label="Джерело">{guestSourceSummary(guest.sources)}</MobileCardDetail>
                   {guest.phone ? <MobileCardDetail label="Телефон">{guest.phone}</MobileCardDetail> : null}
                   <MobileCardDetail label="Візити">
                     <span className="tabular-nums">{formatCount(guest.visitCount)}</span>

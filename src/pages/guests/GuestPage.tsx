@@ -10,9 +10,9 @@ import { LoadingState } from '@/components/ui/states'
 import { useAuth } from '@/hooks/useAuth'
 import { useGuestHistory, useGuestProfile, useSaveGuest } from '@/hooks/useGuestDirectory'
 import { guestFailure, guestFailureMessage, guestPlaceLabel, guestSaveHint } from '@/lib/admin-guests'
+import { guestSourceSummary } from '@/lib/choice-identities'
 import { formatDateTime } from '@/lib/format'
 import { canWriteGuests } from '@/lib/roles'
-import { fullName } from '@/lib/utils'
 
 const HISTORY_PAGE_SIZE = 20
 
@@ -56,7 +56,8 @@ export function GuestPage() {
   const { guest, stats } = profile.data
   const notes = guest.notes?.trim()
   const fields = [
-    { label: 'Імʼя та прізвище', value: fullName(guest.firstName, guest.lastName), prominent: true },
+    { label: 'Імʼя та прізвище', value: [guest.firstName, guest.lastName].map((part) => part.trim()).filter(Boolean).join(' '), prominent: true },
+    { label: 'Джерело', value: guestSourceSummary(profile.data.sources) },
     { label: 'Email', value: guest.email || '—' },
     { label: 'Телефон', value: guest.phone || '—' },
     { label: 'Країна і місто', value: guestPlaceLabel(guest.country, guest.city) },
@@ -123,6 +124,19 @@ export function GuestPage() {
       )}
 
       <GuestStats stats={stats} importedStats={profile.data.importedStats} />
+      {profile.data.externalProfiles.length > 0 ? (
+        <section className="space-y-3">
+          <h2 className="font-serif text-2xl font-medium">Зовнішні профілі</h2>
+          <ul className="space-y-2">
+            {profile.data.externalProfiles.map((profileRow) => (
+              <li key={profileRow.id} className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
+                <p className="font-medium">{profileRow.displayName?.trim() || 'Без імені'}</p>
+                <p className="text-muted-foreground">{profileRow.provider === 'CHOICE' ? 'ChoiceQR' : profileRow.provider}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <GuestReviewsSection guestId={id} />
 
       {history.isLoading ? <LoadingState /> : null}

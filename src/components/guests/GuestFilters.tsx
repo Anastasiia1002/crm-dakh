@@ -32,6 +32,7 @@ export function GuestFilters({
   registeredTo,
   sort,
   order,
+  source,
   onSearch,
   onLastVisit,
   onVisitCountMin,
@@ -40,6 +41,7 @@ export function GuestFilters({
   onRegisteredTo,
   onSort,
   onOrder,
+  onSource,
   onClear,
 }: {
   search: string
@@ -50,6 +52,7 @@ export function GuestFilters({
   registeredTo: string
   sort: 'fullName' | 'phone' | 'visitCount' | 'lastVisit' | 'createdAt'
   order: 'asc' | 'desc'
+  source: 'all' | 'CHOICE' | 'UNKNOWN'
   onSearch: (search: string) => void
   onLastVisit: (value: LastVisitFilter) => void
   onVisitCountMin: (value: string) => void
@@ -58,6 +61,7 @@ export function GuestFilters({
   onRegisteredTo: (value: string) => void
   onSort: (value: 'fullName' | 'phone' | 'visitCount' | 'lastVisit' | 'createdAt') => void
   onOrder: (value: 'asc' | 'desc') => void
+  onSource: (value: 'all' | 'CHOICE' | 'UNKNOWN') => void
   onClear: () => void
 }) {
   const dirty =
@@ -68,7 +72,8 @@ export function GuestFilters({
     registeredFrom !== '' ||
     registeredTo !== '' ||
     sort !== 'fullName' ||
-    order !== 'asc'
+    order !== 'asc' ||
+    source !== 'all'
 
   return (
     <div className="filter-toolbar rounded-md border border-border bg-surface p-3">
@@ -115,6 +120,19 @@ export function GuestFilters({
             if (end) onRegisteredTo(end)
           }}
         />
+      </label>
+      <label className="min-w-[8rem] space-y-1.5">
+        <span className="block text-[11px] tracking-[0.12em] text-muted uppercase">Джерело</span>
+        <Select value={source} onValueChange={(value: 'all' | 'CHOICE' | 'UNKNOWN') => onSource(value)}>
+          <SelectTrigger>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">Усі</SelectItem>
+            <SelectItem value="CHOICE">ChoiceQR</SelectItem>
+            <SelectItem value="UNKNOWN">Невідоме</SelectItem>
+          </SelectContent>
+        </Select>
       </label>
       <label className="min-w-[8rem] space-y-1.5">
         <span className="block text-[11px] tracking-[0.12em] text-muted uppercase">Сортування</span>

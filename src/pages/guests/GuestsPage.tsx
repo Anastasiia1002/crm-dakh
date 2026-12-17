@@ -5,8 +5,10 @@ import { GuestFilters } from '@/components/guests/GuestFilters'
 import { GuestFormDialog } from '@/components/guests/GuestFormDialog'
 import { GuestImportDialog } from '@/components/guests/GuestImportDialog'
 import { GuestTable } from '@/components/guests/GuestTable'
+import { IdentityReviewPanel } from '@/components/guests/IdentityReviewPanel'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Pagination } from '@/components/ui/pagination'
 import { EmptyState, LoadingState } from '@/components/ui/states'
 import { useAuth } from '@/hooks/useAuth'
@@ -21,6 +23,7 @@ import {
   guestHeadlineCounts,
 } from '@/lib/admin-guests'
 import { formatCount } from '@/lib/format'
+import { hasPermission } from '@/lib/permissions'
 import { canExportGuests, canImportGuests, canWriteGuests } from '@/lib/roles'
 
 const SORTS = ['fullName', 'phone', 'visitCount', 'lastVisit', 'createdAt'] as const
@@ -41,6 +44,7 @@ export function GuestsPage() {
   const canWrite = canWriteGuests(user)
   const canExport = canExportGuests(user)
   const canImport = canImportGuests(user)
+  const canReviewIdentities = hasPermission(user, 'reviews.read')
   const [params, setParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
   const [exportOpen, setExportOpen] = useState(false)
@@ -58,6 +62,9 @@ export function GuestsPage() {
   const sortParam = params.get('sort')
   const sort: DirectorySort = isSort(sortParam) ? sortParam : 'fullName'
   const order: 'asc' | 'desc' = params.get('order') === 'desc' ? 'desc' : 'asc'
+  const sourceParam = params.get('source')
+  const source: 'all' | 'CHOICE' | 'UNKNOWN' = sourceParam === 'CHOICE' || sourceParam === 'UNKNOWN' ? sourceParam : 'all'
+  const tab = params.get('tab') === 'review' && canReviewIdentities ? 'review' : 'directory'
 
   const query: GuestDirectoryQuery = useMemo(() => {
     const next: GuestDirectoryQuery = { page, limit: PAGE_SIZE, lastVisit: lastVisitFilter, sort, order }
@@ -66,8 +73,9 @@ export function GuestsPage() {
     if (visitCountMax !== '') next.visitCountMax = Number(visitCountMax)
     if (registeredFrom) next.registeredFrom = registeredFrom
     if (registeredTo) next.registeredTo = registeredTo
+    if (source !== 'all') next.source = source
     return next
-  }, [page, search, lastVisitFilter, visitCountMin, visitCountMax, registeredFrom, registeredTo, sort, order])
+  }, [page, search, lastVisitFilter, visitCountMin, visitCountMax, registeredFrom, registeredTo, sort, order, source])
 
   const guests = useGuestList(query)
   const showHeadline = guestDirectoryIsUnfiltered(query)
@@ -120,6 +128,19 @@ export function GuestsPage() {
         }
       />
 
+      <Tabs
+        value={tab}
+        onValueChange={(value) => patch({ tab: value === 'directory' ? null : value })}
+      >
+        <TabsList>
+          <TabsTrigger value="directory">Клієнти</TabsTrigger>
+          {canReviewIdentities ? <TabsTrigger value="review">Потребують перевірки</TabsTrigger> : null}
+        </TabsList>
+        <TabsContent value="review">
+          <IdentityReviewPanel />
+        </TabsContent>
+        <TabsContent value="directory" className="space-y-6">
+
       <GuestFilters
         search={search}
         lastVisit={lastVisitFilter}
@@ -137,7 +158,13 @@ export function GuestsPage() {
         onRegisteredTo={(value) => patch({ to: value })}
         onSort={(value) => patch({ sort: value === 'fullName' ? null : value })}
         onOrder={(value) => patch({ order: value === 'asc' ? null : value })}
-        onClear={() => setParams(new URLSearchParams(), { replace: true })}
+        source={source}
+        onSource={(value) => patch({ source: value === 'all' ? null : value })}
+        onClear={() => {
+          const next = new URLSearchParams()
+          if (params.get('tab')) next.set('tab', params.get('tab') ?? '')
+          setParams(next, { replace: true })
+        }}
       />
 
       {guests.data ? (
@@ -179,14 +206,14 @@ export function GuestsPage() {
         </div>
       ) : null}
 
-      {guests.data && guests.data.total === 0 && !search.trim() && lastVisitFilter === 'all' ? (
+      {guests.data && guests.data.total === 0 && !search.trim() && lastVisitFilter === 'all' && source === 'all' ? (
         <div className="border-t border-border py-16 text-center">
           <h2 className="font-serif text-3xl font-medium">Клієнтів поки немає</h2>
           <p className="mt-2 text-sm text-muted-foreground">Додайте картку або дочекайтеся першого бронювання.</p>
         </div>
       ) : null}
 
-      {guests.data && (guests.data.total > 0 || search.trim() || lastVisitFilter !== 'all') ? (
+      {guests.data && (guests.data.total > 0 || search.trim() || lastVisitFilter !== 'all' || source !== 'all') ? (
         guests.data.items.length === 0 ? (
           <EmptyState>За цим пошуком і фільтрами клієнтів немає.</EmptyState>
         ) : (
@@ -206,6 +233,8 @@ export function GuestsPage() {
           </>
         )
       ) : null}
+        </TabsContent>
+      </Tabs>
 
       {canWrite ? <GuestFormDialog open={createOpen} onOpenChange={setCreateOpen} /> : null}
       {canImport ? <GuestImportDialog open={importOpen} onOpenChange={setImportOpen} /> : null}
