@@ -30,6 +30,7 @@ export type AdminGuestListItem = {
   createdAt: string
   visitCount: number
   lastVisit: string | null
+  sources: string[]
 }
 
 export type AdminGuestListPage = {
@@ -102,10 +103,19 @@ export type AdminGuestHistoryPage = {
   totalPages: number
 }
 
+export type GuestExternalProfile = {
+  id: string
+  provider: string
+  status: string
+  displayName: string | null
+}
+
 export type AdminGuestProfile = {
   guest: AdminGuestIdentity
   stats: AdminGuestStats
   importedStats: AdminGuestImportedStats | null
+  externalProfiles: GuestExternalProfile[]
+  sources: string[]
   history: AdminGuestHistoryItem[]
 }
 
@@ -120,6 +130,7 @@ export type GuestDirectoryQuery = {
   registeredTo?: string
   sort?: 'fullName' | 'phone' | 'visitCount' | 'lastVisit' | 'createdAt'
   order?: 'asc' | 'desc'
+  source?: 'CHOICE' | 'UNKNOWN'
 }
 
 export function guestDirectoryIsUnfiltered(query: GuestDirectoryQuery) {
@@ -129,7 +140,8 @@ export function guestDirectoryIsUnfiltered(query: GuestDirectoryQuery) {
     query.visitCountMin === undefined &&
     query.visitCountMax === undefined &&
     !query.registeredFrom &&
-    !query.registeredTo
+    !query.registeredTo &&
+    !query.source
   )
 }
 
@@ -168,6 +180,7 @@ export function guestDirectoryPath(query: GuestDirectoryQuery) {
   if (query.registeredTo) params.set('registeredTo', query.registeredTo)
   if (query.sort) params.set('sort', query.sort)
   if (query.order) params.set('order', query.order)
+  if (query.source) params.set('source', query.source)
   return `/api/admin/guests?${params.toString()}`
 }
 
@@ -224,6 +237,8 @@ export function parseGuestProfile(body: unknown): AdminGuestProfile {
     guest: parseIdentity(record.guest),
     stats: parseStats(record.stats),
     importedStats: parseImportedStats(record.importedStats),
+    externalProfiles: parseExternalProfiles(record.externalProfiles),
+    sources: stringList(record.sources),
     history: arrayOf(record.history, 'guest profile history').map(parseHistoryItem),
   }
 }
@@ -300,7 +315,26 @@ function parseListItem(value: unknown): AdminGuestListItem {
     createdAt: dateText(row.createdAt, 'registration date'),
     visitCount: count(row.visitCount, 'visit count'),
     lastVisit: nullableDate(row.lastVisit, 'last visit'),
+    sources: stringList(row.sources),
   }
+}
+
+function stringList(value: unknown) {
+  if (value === undefined || value === null) return []
+  return arrayOf(value, 'sources').map((item) => text(item, 'source'))
+}
+
+function parseExternalProfiles(value: unknown): GuestExternalProfile[] {
+  if (value === undefined || value === null) return []
+  return arrayOf(value, 'external profiles').map((item) => {
+    const row = objectOf(item, 'external profile')
+    return {
+      id: text(row.id, 'external profile id'),
+      provider: text(row.provider, 'external profile provider'),
+      status: text(row.status, 'external profile status'),
+      displayName: nullableText(row.displayName, 'external profile name'),
+    }
+  })
 }
 
 function parseIdentity(value: unknown): AdminGuestIdentity {
