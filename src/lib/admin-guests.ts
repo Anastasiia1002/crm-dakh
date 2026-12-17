@@ -257,9 +257,19 @@ export function guestStayRoomLabel(rooms: readonly { displayLabel: string }[]) {
   return labels.length > 0 ? labels.join(', ') : '—'
 }
 
-/** Visible ПІБ: surname then given name. Does not rewrite stored fields. Patronymic is not stored. */
+/** Visible ПІБ: surname then given name. An empty surname stays off the label. Patronymic is not stored. */
 export function guestPib(firstName: string, lastName: string) {
   return [lastName, firstName].map((part) => part.trim()).filter((part) => part.length > 0).join(' ')
+}
+
+/** Initials follow the same surname-then-given order and omit a blank surname. */
+export function guestInitials(firstName: string, lastName: string) {
+  return [lastName, firstName]
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0)
+    .map((part) => part.charAt(0))
+    .join('')
+    .toLocaleUpperCase('uk')
 }
 
 export function guestPlaceLabel(country: string | null, city: string | null) {
@@ -308,7 +318,7 @@ function parseListItem(value: unknown): AdminGuestListItem {
   return {
     id: text(row.id, 'guest id'),
     firstName: text(row.firstName, 'guest first name'),
-    lastName: text(row.lastName, 'guest last name'),
+    lastName: surname(row.lastName),
     email: nullableText(row.email, 'guest email'),
     phone: nullableText(row.phone, 'guest phone'),
     notes: nullableText(row.notes, 'guest notes'),
@@ -342,7 +352,7 @@ function parseIdentity(value: unknown): AdminGuestIdentity {
   return {
     id: text(row.id, 'guest id'),
     firstName: text(row.firstName, 'guest first name'),
-    lastName: text(row.lastName, 'guest last name'),
+    lastName: surname(row.lastName),
     email: nullableText(row.email, 'guest email'),
     phone: nullableText(row.phone, 'guest phone'),
     country: nullableText(row.country, 'guest country'),
@@ -433,6 +443,12 @@ function arrayOf(value: unknown, label: string): unknown[] {
 
 function text(value: unknown, label: string) {
   if (typeof value !== 'string' || value.trim().length === 0) throw new Error(`Invalid ${label}`)
+  return value
+}
+
+/** lastName is required by the API and may be an empty string for a single-token name. */
+function surname(value: unknown) {
+  if (typeof value !== 'string') throw new Error('Invalid guest last name')
   return value
 }
 

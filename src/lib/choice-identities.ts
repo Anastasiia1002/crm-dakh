@@ -111,7 +111,7 @@ function parseGuest(value: unknown) {
   return {
     id: text(row.id, 'guest id'),
     firstName: text(row.firstName, 'guest first name'),
-    lastName: text(row.lastName, 'guest last name'),
+    lastName: surname(row.lastName),
   }
 }
 
@@ -127,6 +127,11 @@ function arrayOf(value: unknown, label: string): unknown[] {
 
 function text(value: unknown, label: string) {
   if (typeof value !== 'string' || value.length === 0) throw new Error(`Expected ${label}`)
+  return value
+}
+
+function surname(value: unknown) {
+  if (typeof value !== 'string') throw new Error('Expected guest last name')
   return value
 }
 

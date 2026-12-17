@@ -11,6 +11,7 @@ import {
   guestHistoryPath,
   guestImportCommitPath,
   guestImportPreviewPath,
+  guestInitials,
   guestPib,
   guestPlaceLabel,
   guestProfilePath,
@@ -133,6 +134,11 @@ assert(listed.page === 2 && listed.limit === 20 && listed.total === 21 && listed
 assert(guestPib('Іван', 'Коваль') === 'Коваль Іван', 'ПІБ is surname then given name')
 assert(guestPib('  Іван ', ' Коваль  ') === 'Коваль Іван', 'ПІБ display trims without storing a rewrite')
 assert(guestPib('Анна', '   ') === 'Анна', 'a missing surname is omitted from ПІБ')
+assert(guestPib('Олена', '') === 'Олена', 'an empty surname renders as the given name')
+assert(!guestPib('Олена', '').includes(' ') && guestPib('Олена', '') === guestPib('Олена', '').trim(), 'a single-token name has no extra space')
+assert(guestInitials('Іван', 'Коваль') === 'КІ', 'initials stay surname then given name')
+assert(guestInitials('Олена', '') === 'О', 'a single-token name has one initial')
+assert(guestInitials('Олена', '   ') === 'О', 'a blank surname adds no initial')
 assert(guestPlaceLabel('Україна', 'Чернівці') === 'Україна, Чернівці', 'country and city stay together')
 assert(guestPlaceLabel(null, null) === '—', 'missing place is blank')
 assert(listed.items[0]?.notes === 'VIP', 'hotel notes stay on the list')
@@ -148,11 +154,78 @@ assert(
   'search is trimmed and sort is sent to the server',
 )
 assert(guestDirectoryPath({ page: 3, limit: 20, search: '   ' }) === '/api/admin/guests?page=3&limit=20', 'blank search is omitted')
+assert(
+  guestDirectoryPath({ page: 1, limit: 20, search: 'Олена', source: 'CHOICE' }) ===
+    '/api/admin/guests?page=1&limit=20&search=%D0%9E%D0%BB%D0%B5%D0%BD%D0%B0&source=CHOICE',
+  'search and Choice source stay on the directory request',
+)
+assert(
+  guestDirectoryPath({ page: 1, limit: 20, source: 'UNKNOWN' }) === '/api/admin/guests?page=1&limit=20&source=UNKNOWN',
+  'unknown source stays on the directory request',
+)
+
+const mixed = parseGuestDirectoryPage({
+  items: [
+    { ...listBody.items[0], sources: ['UNKNOWN'] },
+    {
+      id: '66666666-6666-4666-8666-666666666666',
+      firstName: 'Олена',
+      lastName: '',
+      email: 'olena@example.com',
+      phone: null,
+      notes: null,
+      createdAt: '2026-12-17',
+      visitCount: 0,
+      lastVisit: null,
+      sources: ['CHOICE'],
+    },
+  ],
+  pagination: { page: 1, limit: 20, total: 2, totalPages: 1 },
+})
+assert(mixed.items.length === 2, 'a mixed list keeps guests with and without a surname')
+assert(mixed.items[0]?.lastName === 'Коваль' && mixed.items[0]?.sources[0] === 'UNKNOWN', 'a surname is preserved')
+assert(mixed.items[1]?.lastName === '' && mixed.items[1]?.sources[0] === 'CHOICE', 'an empty surname stays an empty string')
+assert(guestPib(mixed.items[1]!.firstName, mixed.items[1]!.lastName) === 'Олена', 'the mixed row renders the given name')
+
+function rejectsDirectory(body: unknown) {
+  try {
+    parseGuestDirectoryPage(body)
+    return false
+  } catch {
+    return true
+  }
+}
+const surnameRow = listBody.items[0]!
+assert(rejectsDirectory({ items: [{ ...surnameRow, lastName: null }], pagination: listBody.pagination }), 'a null surname is rejected')
+assert(rejectsDirectory({ items: [{ ...surnameRow, lastName: 1 }], pagination: listBody.pagination }), 'a numeric surname is rejected')
+const missingSurname = { ...surnameRow }
+delete missingSurname.lastName
+assert(rejectsDirectory({ items: [missingSurname], pagination: listBody.pagination }), 'a missing surname is rejected')
+assert(rejectsDirectory({ items: [{ ...surnameRow, firstName: '' }], pagination: listBody.pagination }), 'an empty given name is still rejected')
 assert(guestProfilePath(guestId) === `/api/admin/guests/${guestId}`, 'profile path uses the guest id')
 assert(
   guestHistoryPath(guestId, { page: 2, limit: 20 }) === `/api/admin/guests/${guestId}/bookings?page=2&limit=20`,
   'history path is paginated',
 )
+
+const singleTokenProfile = parseGuestProfile({
+  ...profileBody,
+  guest: { ...profileBody.guest, firstName: 'Олена', lastName: '' },
+  externalProfiles: [{ id: 'ext-1', provider: 'CHOICE', status: 'LINKED', displayName: 'Олена' }],
+})
+assert(singleTokenProfile.guest.lastName === '', 'guest detail keeps an empty surname')
+assert(
+  [singleTokenProfile.guest.firstName, singleTokenProfile.guest.lastName].map((part) => part.trim()).filter(Boolean).join(' ') === 'Олена',
+  'guest detail shows the given name only',
+)
+assert(singleTokenProfile.externalProfiles[0]?.provider === 'CHOICE', 'a linked Choice profile stays on the detail')
+let detailRejected = false
+try {
+  parseGuestProfile({ ...profileBody, guest: { ...profileBody.guest, lastName: null } })
+} catch {
+  detailRejected = true
+}
+assert(detailRejected, 'a null surname on guest detail is rejected')
 
 const profile = parseGuestProfile(profileBody)
 assert(profile.guest.notes === 'Постійний гість', 'notes stay on the profile')
@@ -241,6 +314,12 @@ assert(profilePage.includes('contactShared') && profilePage.includes('canWrite')
 assert(profilePage.includes('guestSaveHint'), 'profile edit uses shared save-error copy')
 const createDialog = readFileSync(new URL('../components/guests/GuestFormDialog.tsx', import.meta.url), 'utf8')
 assert(createDialog.includes('guestSaveHint'), 'create dialog uses shared save-error copy')
+const guestForm = readFileSync(new URL('../components/guests/GuestForm.tsx', import.meta.url), 'utf8')
+assert(guestForm.includes('lastName: z.string().trim().min(1'), 'staff guest creation still requires a surname')
+const bookingForm = readFileSync(new URL('./booking-form.ts', import.meta.url), 'utf8')
+assert(bookingForm.includes('lastName.length < 2'), 'booking guest entry still requires a surname')
+const importer = readFileSync(new URL('./guest-import.ts', import.meta.url), 'utf8')
+assert(importer.includes("!fields.has('firstName') || !fields.has('lastName')"), 'csv import still requires a surname column')
 assert(profilePage.includes('Email') && profilePage.includes('Телефон'), 'guest contact stays on the details page')
 assert(profilePage.includes('useGuestHistory') && profilePage.includes('GuestBookingHistory'), 'booking history still loads on guest details')
 

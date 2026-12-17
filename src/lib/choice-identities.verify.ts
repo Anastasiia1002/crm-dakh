@@ -29,4 +29,50 @@ const page = parseChoiceIdentityPage({
 assert.equal(page.items[0]?.displayName, 'Олена')
 assert.equal(page.total, 1)
 
+const linked = parseChoiceIdentityPage({
+  items: [
+    {
+      id: 'id-2',
+      externalCustomerId: 'choice-2',
+      provider: 'CHOICE',
+      status: 'LINKED',
+      reason: null,
+      displayName: 'Олена',
+      email: null,
+      phone: null,
+      guest: { id: 'guest-1', firstName: 'Олена', lastName: '' },
+    },
+  ],
+  pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+})
+assert.equal(linked.items[0]?.guest?.lastName, '')
+assert.equal(linked.items[0]?.guest?.firstName, 'Олена')
+
+function rejectsIdentity(lastName: unknown) {
+  try {
+    parseChoiceIdentityPage({
+      items: [
+        {
+          id: 'id-3',
+          externalCustomerId: 'choice-3',
+          provider: 'CHOICE',
+          status: 'LINKED',
+          reason: null,
+          displayName: null,
+          email: null,
+          phone: null,
+          guest: { id: 'guest-2', firstName: 'Олена', lastName },
+        },
+      ],
+      pagination: { page: 1, pageSize: 20, total: 1, totalPages: 1 },
+    })
+    return false
+  } catch {
+    return true
+  }
+}
+assert.equal(rejectsIdentity(null), true)
+assert.equal(rejectsIdentity(undefined), true)
+assert.equal(rejectsIdentity(1), true)
+
 console.log('choice-identities.verify ok')
