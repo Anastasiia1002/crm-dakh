@@ -26,6 +26,11 @@ import {
   pricePeriodRange,
   type PricePeriodPresetId,
 } from '@/lib/price-nights'
+import {
+  emptyPriceWorkspaceForm,
+  PRICE_WORKSPACE_PERIOD_PLACEHOLDER,
+  PRICE_WORKSPACE_UNITS_PLACEHOLDER,
+} from '@/lib/price-workspace-form'
 import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 import { canManageRates } from '@/lib/roles'
 import type { PriceWorkspacePreview } from '@/types'
@@ -43,15 +48,9 @@ const WEEKDAY_FIELDS = [
 export function PriceWorkspace({
   onBack,
   onSaved,
-  initialFirstNight,
-  initialLastNight,
-  initialRoomIds = [],
 }: {
   onBack?: () => void
-  onSaved?: (next: { firstNight: string; lastNight: string; roomIds: string[] }) => void
-  initialFirstNight?: string
-  initialLastNight?: string
-  initialRoomIds?: string[]
+  onSaved?: () => void
 }) {
   const { user } = useAuth()
   const canWrite = canManageRates(user)
@@ -62,33 +61,37 @@ export function PriceWorkspace({
     queryFn: ({ signal }) => listAllRoomTypes({}, signal),
     staleTime: CATALOG_STALE_TIME,
   })
-  const [preset, setPreset] = useState<PricePeriodPresetId>('current-month')
-  const range = pricePeriodRange(preset)
-  const [roomIds, setRoomIds] = useState<string[]>(initialRoomIds)
-  const [firstNight, setFirstNight] = useState(initialFirstNight ?? range.firstNight)
-  const [lastNight, setLastNight] = useState(initialLastNight ?? range.lastNight)
-  const [price, setPrice] = useState('')
-  const [byWeekday, setByWeekday] = useState(false)
-  const [weekdayPrices, setWeekdayPrices] = useState(['', '', '', '', '', '', ''])
+  const [form, setForm] = useState(() => emptyPriceWorkspaceForm())
   const [preview, setPreview] = useState<PriceWorkspacePreview | null>(null)
-  const [confirmReplace, setConfirmReplace] = useState(false)
-  const [confirmBookings, setConfirmBookings] = useState(false)
   const previewMutation = usePreviewPriceWorkspace()
   const applyMutation = useApplyPriceWorkspace()
+  const saving = applyMutation.isPending || previewMutation.isPending
 
   const selectedUnits = useMemo(
-    () => (rooms.data ?? []).filter((room) => roomIds.includes(room.id)),
-    [rooms.data, roomIds],
+    () => (rooms.data ?? []).filter((room) => form.roomIds.includes(room.id)),
+    [rooms.data, form.roomIds],
   )
   const typeName = (roomTypeId: string) => types.data?.find((type) => type.id === roomTypeId)?.name
-  const nightCount = inclusiveNightCount(firstNight, lastNight)
+  const nightCount = inclusiveNightCount(form.firstNight, form.lastNight)
   const today = todayIso()
 
+  function patchForm(next: Partial<typeof form>) {
+    setForm((current) => ({ ...current, ...next }))
+  }
+
+  function resetForm() {
+    setForm((current) => emptyPriceWorkspaceForm(current.pickerEpoch + 1))
+    setPreview(null)
+  }
+
   function applyPreset(next: PricePeriodPresetId) {
-    setPreset(next)
     const nextRange = pricePeriodRange(next)
-    setFirstNight(nextRange.firstNight)
-    setLastNight(nextRange.lastNight)
+    patchForm({
+      preset: next,
+      firstNight: nextRange.firstNight,
+      lastNight: nextRange.lastNight,
+      formError: null,
+    })
     setPreview(null)
   }
 
@@ -97,13 +100,13 @@ export function PriceWorkspace({
     previewToken?: string,
     acknowledgeAffectedBookings?: boolean,
   ) {
-    const weekday = byWeekday ? weekdayPrices.map((value) => normalizeMoneyString(value) ?? '') : undefined
+    const weekday = form.byWeekday ? form.weekdayPrices.map((value) => normalizeMoneyString(value) ?? '') : undefined
     return {
-      roomIds,
-      firstNight,
-      lastNight,
-      price: byWeekday ? undefined : (normalizeMoneyString(price) ?? ''),
-      byWeekday,
+      roomIds: form.roomIds,
+      firstNight: form.firstNight,
+      lastNight: form.lastNight,
+      price: form.byWeekday ? undefined : (normalizeMoneyString(form.price) ?? ''),
+      byWeekday: form.byWeekday,
       weekdayPrices: weekday,
       replaceOverlaps,
       previewToken,
@@ -111,40 +114,41 @@ export function PriceWorkspace({
     }
   }
 
-  async function runPreview(): Promise<PriceWorkspacePreview | null> {
+  function validateForm() {
     if (!rooms.isSuccess || !types.isSuccess) {
-      toast.error('Список розміщень завантажено не повністю. Збереження скасовано.')
-      return null
+      return 'Список розміщень завантажено не повністю. Збереження скасовано.'
     }
-    if (roomIds.length === 0) {
-      toast.error('Оберіть номер або будиночок')
-      return null
-    }
-    if (nightCount < 1) {
-      toast.error('Остання ніч має бути не раніше за першу')
-      return null
-    }
-    if (firstNight < today) {
-      toast.error('Не можна змінювати ціни за минулі ночі')
-      return null
-    }
+    if (form.roomIds.length === 0) return 'Оберіть номер або будиночок'
+    if (!form.firstNight || !form.lastNight) return 'Оберіть період'
+    if (nightCount < 1) return 'Остання ніч має бути не раніше за першу'
+    if (form.firstNight < today) return 'Не можна змінювати ціни за минулі ночі'
     const body = workspaceBody(false, preview?.previewToken)
-    if (!byWeekday && !body.price) {
-      toast.error('Вкажіть ціну за ніч у гривнях')
-      return null
+    if (!form.byWeekday && !body.price) return 'Вкажіть ціну за ніч у гривнях'
+    if (form.byWeekday && body.weekdayPrices?.some((value) => !value)) {
+      return 'Вкажіть сім сум з понеділка по неділю'
     }
-    if (byWeekday && body.weekdayPrices?.some((value) => !value)) {
-      toast.error('Вкажіть сім сум з понеділка по неділю')
+    return null
+  }
+
+  async function runPreview(): Promise<PriceWorkspacePreview | null> {
+    if (saving) return null
+    const error = validateForm()
+    if (error) {
+      patchForm({ formError: error })
+      toast.error(error)
       return null
     }
     try {
-      const result = await previewMutation.mutateAsync(body)
+      const result = await previewMutation.mutateAsync(workspaceBody(false, preview?.previewToken))
       setPreview(result)
-      if (result.needsReplace) setConfirmReplace(true)
-      if (result.requiresBookingAck) setConfirmBookings(true)
+      patchForm({ formError: null })
+      if (result.needsReplace) patchForm({ confirmReplace: true })
+      if (result.requiresBookingAck) patchForm({ confirmBookings: true })
       return result
-    } catch (error) {
-      toast.error(workspaceError(error))
+    } catch (caught) {
+      const message = workspaceError(caught)
+      patchForm({ formError: message })
+      toast.error(message)
       return null
     }
   }
@@ -158,6 +162,7 @@ export function PriceWorkspace({
       toast.error('Недостатньо прав для цієї дії')
       return
     }
+    if (applyMutation.isPending) return
     if (!previewToken) {
       toast.error('Спочатку перегляньте зміни')
       return
@@ -166,15 +171,9 @@ export function PriceWorkspace({
       const result = await applyMutation.mutateAsync(
         workspaceBody(replaceOverlaps, previewToken, acknowledgeAffectedBookings),
       )
-      setPreview(result)
-      setConfirmReplace(false)
-      setConfirmBookings(false)
       toast.success(savedCopy(result))
-      onSaved?.({
-        firstNight: result.firstNight,
-        lastNight: result.lastNight,
-        roomIds,
-      })
+      resetForm()
+      onSaved?.()
     } catch (error) {
       if (error instanceof ApiError && (error.code === 'PRICE_PREVIEW_STALE' || error.code === 'PRICE_BOOKINGS_NEED_ACK')) {
         const refreshed = await runPreview()
@@ -185,7 +184,9 @@ export function PriceWorkspace({
         }
         return
       }
-      toast.error(workspaceError(error))
+      const message = workspaceError(error)
+      patchForm({ formError: message, confirmReplace: false, confirmBookings: false })
+      toast.error(message)
     }
   }
 
@@ -203,10 +204,13 @@ export function PriceWorkspace({
         }
       />
 
-      <Field label="Оберіть період, на який встановлюємо ціни">
-        <Select value={preset} onValueChange={(value: PricePeriodPresetId) => applyPreset(value)}>
-          <SelectTrigger>
-            <SelectValue />
+      <Field label="Оберіть період, на який встановлюємо ціни" error={form.formError && !form.preset && !form.firstNight ? form.formError : undefined}>
+        <Select
+          value={form.preset || undefined}
+          onValueChange={(value: PricePeriodPresetId) => applyPreset(value)}
+        >
+          <SelectTrigger aria-invalid={!form.preset && !form.firstNight && Boolean(form.formError)}>
+            <SelectValue placeholder={PRICE_WORKSPACE_PERIOD_PLACEHOLDER} />
           </SelectTrigger>
           <SelectContent>
             {PRICE_PERIOD_PRESETS.map((item) => (
@@ -222,11 +226,15 @@ export function PriceWorkspace({
         <UnitMultiSelect
           rooms={rooms.data ?? []}
           roomTypes={types.data ?? []}
-          value={roomIds}
+          value={form.roomIds}
           loading={rooms.isLoading || types.isLoading}
           error={rooms.isError || types.isError}
-          onChange={(next) => {
-            setRoomIds(next)
+          placeholder={PRICE_WORKSPACE_UNITS_PLACEHOLDER}
+          query={form.unitQuery}
+          resetKey={form.pickerEpoch}
+          onQueryChange={(unitQuery) => patchForm({ unitQuery })}
+          onChange={(roomIds) => {
+            patchForm({ roomIds, formError: null })
             setPreview(null)
           }}
         />
@@ -240,13 +248,15 @@ export function PriceWorkspace({
 
       <Field label="Період" hint="Перший клік — перша ніч, другий — остання. Минулі ночі недоступні.">
         <DateRangePicker
-          start={firstNight}
-          end={lastNight}
+          start={form.firstNight}
+          end={form.lastNight}
           allowPast={false}
           minDate={today}
+          placeholder={PRICE_WORKSPACE_PERIOD_PLACEHOLDER}
+          resetKey={form.pickerEpoch}
+          invalid={Boolean(form.formError && (!form.firstNight || !form.lastNight))}
           onChange={({ start, end }) => {
-            setFirstNight(start)
-            setLastNight(end)
+            patchForm({ firstNight: start, lastNight: end, preset: '', formError: null })
             setPreview(null)
           }}
         />
@@ -257,26 +267,26 @@ export function PriceWorkspace({
 
       <label className="flex items-center gap-2 text-sm">
         <Checkbox
-          checked={byWeekday}
+          checked={form.byWeekday}
           onCheckedChange={(value) => {
-            setByWeekday(value === true)
+            patchForm({ byWeekday: value === true, formError: null })
             setPreview(null)
           }}
         />
         Окремі ціни з понеділка по неділю
       </label>
 
-      {byWeekday ? (
+      {form.byWeekday ? (
         <div className="grid gap-3 sm:grid-cols-2">
           {WEEKDAY_FIELDS.map((day) => (
             <Field key={day.id} label={`${day.label}, грн`}>
               <Input
                 inputMode="decimal"
-                value={weekdayPrices[day.id]}
+                value={form.weekdayPrices[day.id]}
                 onChange={(event) => {
-                  const next = [...weekdayPrices]
-                  next[day.id] = event.target.value
-                  setWeekdayPrices(next)
+                  const weekdayPrices = [...form.weekdayPrices]
+                  weekdayPrices[day.id] = event.target.value
+                  patchForm({ weekdayPrices, formError: null })
                   setPreview(null)
                 }}
               />
@@ -287,14 +297,16 @@ export function PriceWorkspace({
         <Field label="Ціна (грн)" hint="Вкажіть одну ціну за кожну ніч періоду">
           <Input
             inputMode="decimal"
-            value={price}
+            value={form.price}
             onChange={(event) => {
-              setPrice(event.target.value)
+              patchForm({ price: event.target.value, formError: null })
               setPreview(null)
             }}
           />
         </Field>
       )}
+
+      {form.formError ? <p className="text-sm text-destructive">{form.formError}</p> : null}
 
       {preview && !preview.needsReplace && !preview.requiresBookingAck ? (
         <div className="space-y-2 text-sm">
@@ -316,16 +328,17 @@ export function PriceWorkspace({
       ) : null}
 
       <div className="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="outline" onClick={() => void runPreview()} disabled={previewMutation.isPending}>
+        <Button type="button" variant="outline" onClick={() => void runPreview()} disabled={saving}>
           Переглянути
         </Button>
         <Button
           type="button"
-          disabled={!canWrite || applyMutation.isPending || previewMutation.isPending}
+          disabled={!canWrite || saving}
           onClick={() => {
+            if (saving) return
             void (async () => {
               if (preview?.requiresBookingAck) {
-                setConfirmBookings(true)
+                patchForm({ confirmBookings: true })
                 return
               }
               if (preview && !preview.needsReplace) {
@@ -333,7 +346,7 @@ export function PriceWorkspace({
                 return
               }
               if (preview?.needsReplace) {
-                setConfirmReplace(true)
+                patchForm({ confirmReplace: true })
                 return
               }
               const result = await runPreview()
@@ -347,31 +360,30 @@ export function PriceWorkspace({
       </div>
 
       <ConfirmDialog
-        open={confirmReplace}
+        open={form.confirmReplace}
         title="Замінити наявні ціни?"
         description={replaceCopy(preview)}
         confirmLabel="Замінити"
         pending={applyMutation.isPending}
         onOpenChange={(open) => {
-          if (!open) setConfirmReplace(false)
+          if (!open) patchForm({ confirmReplace: false })
         }}
         onConfirm={() => {
           if (preview?.requiresBookingAck) {
-            setConfirmReplace(false)
-            setConfirmBookings(true)
+            patchForm({ confirmReplace: false, confirmBookings: true })
             return
           }
           void save(true, preview?.previewToken, false)
         }}
       />
       <ConfirmDialog
-        open={confirmBookings}
+        open={form.confirmBookings}
         title="Є бронювання на ці ночі"
         description={bookingAckCopy(preview)}
         confirmLabel="Зберегти нові ціни"
         pending={applyMutation.isPending}
         onOpenChange={(open) => {
-          if (!open) setConfirmBookings(false)
+          if (!open) patchForm({ confirmBookings: false })
         }}
         onConfirm={() => {
           void save(Boolean(preview?.needsReplace), preview?.previewToken, true)

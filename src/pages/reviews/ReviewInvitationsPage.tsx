@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
+import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -113,10 +114,32 @@ export function ReviewInvitationsPage({
             <Input id="invite-guest-filter" value={guestDraft} onChange={(event) => { setGuestDraft(event.target.value); setPage(1) }} autoComplete="off" />
           </Field>
           <Field label="Заплановано від (UTC)" htmlFor="invite-from">
-            <Input id="invite-from" type="date" value={from} onChange={(event) => { setFrom(event.target.value); setPage(1) }} />
+            <DateRangePicker
+              id="invite-from"
+              mode="single"
+              start={from}
+              allowPast
+              allowClear
+              placeholder="Оберіть дату"
+              onChange={({ start }) => {
+                setFrom(start)
+                setPage(1)
+              }}
+            />
           </Field>
           <Field label="Заплановано до, не включаючи (UTC)" htmlFor="invite-to">
-            <Input id="invite-to" type="date" value={to} onChange={(event) => { setTo(event.target.value); setPage(1) }} />
+            <DateRangePicker
+              id="invite-to"
+              mode="single"
+              start={to}
+              allowPast
+              allowClear
+              placeholder="Оберіть дату"
+              onChange={({ start }) => {
+                setTo(start)
+                setPage(1)
+              }}
+            />
           </Field>
         </div>
       ) : null}
