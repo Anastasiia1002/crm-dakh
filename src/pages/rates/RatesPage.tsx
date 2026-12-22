@@ -20,23 +20,22 @@ export function RatesPage() {
   const tab = params.get('tab') === 'discounts' ? 'discounts' : 'prices'
   const initial = pricePeriodRange('current-month')
   const [editor, setEditor] = useState(false)
+  const [editorEpoch, setEditorEpoch] = useState(0)
   const [preset, setPreset] = useState<PricePeriodPresetId>('current-month')
   const [firstNight, setFirstNight] = useState(initial.firstNight)
   const [lastNight, setLastNight] = useState(initial.lastNight)
-  const [roomIds, setRoomIds] = useState<string[]>([])
+
+  function openEditor() {
+    setEditorEpoch((value) => value + 1)
+    setEditor(true)
+  }
 
   if (editor) {
     return (
       <PriceWorkspace
-        initialFirstNight={firstNight}
-        initialLastNight={lastNight}
-        initialRoomIds={roomIds}
+        key={editorEpoch}
         onBack={() => setEditor(false)}
-        onSaved={(next) => {
-          setFirstNight(next.firstNight)
-          setLastNight(next.lastNight)
-          setRoomIds(next.roomIds)
-          setPreset('current-month')
+        onSaved={() => {
           setEditor(false)
         }}
       />
@@ -63,7 +62,7 @@ export function RatesPage() {
         }
         actions={
           tab === 'prices' && canWrite ? (
-            <Button type="button" onClick={() => setEditor(true)}>
+            <Button type="button" onClick={openEditor}>
               Змінити ціни
             </Button>
           ) : undefined
@@ -80,13 +79,12 @@ export function RatesPage() {
             firstNight={firstNight}
             lastNight={lastNight}
             preset={preset}
-            highlightedRoomIds={roomIds}
             onRangeChange={(next) => {
               setPreset(next.preset)
               setFirstNight(next.firstNight)
               setLastNight(next.lastNight)
             }}
-            onEditPrices={() => setEditor(true)}
+            onEditPrices={openEditor}
           />
         ) : null}
       </TabsContent>

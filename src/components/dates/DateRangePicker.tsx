@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { createPortal, flushSync } from 'react-dom'
-import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { CalendarDays, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight } from 'lucide-react'
 import { firstEnabledFocusDate, keyboardDayFromTarget, nextInclusiveRange } from '@/lib/date-range-selection'
 import { formatInclusiveDateRange } from '@/lib/format'
 import { addCalendarDays, todayIso } from '@/lib/dates'
@@ -29,7 +29,7 @@ const MONTHS = [
 
 const POPOVER_WIDTH_PX = 360
 const VIEWPORT_MARGIN_PX = 12
-const SHEET_BREAKPOINT_PX = 360
+const SHEET_BREAKPOINT_PX = 480
 
 function monthTitle(month: string) {
   const [year, monthNumber] = month.split('-').map(Number)
@@ -62,20 +62,28 @@ export function DateRangePicker({
   onChange,
   mode = 'range',
   minDate,
+  maxDate,
   allowPast = true,
   disabled = false,
   placeholder,
   id,
+  invalid = false,
+  allowClear = false,
+  resetKey,
 }: {
   start: string
   end?: string
   onChange: (next: DateRangeValue) => void
   mode?: 'range' | 'single'
   minDate?: string
+  maxDate?: string
   allowPast?: boolean
   disabled?: boolean
   placeholder?: string
   id?: string
+  invalid?: boolean
+  allowClear?: boolean
+  resetKey?: number | string
 }) {
   const today = todayIso()
   const closedBefore = allowPast ? minDate : minDate && minDate > today ? minDate : today
@@ -108,6 +116,10 @@ export function DateRangePicker({
     setOpen(false)
     if (returnFocus) triggerRef.current?.focus()
   }
+
+  useEffect(() => {
+    setOpen(false)
+  }, [resetKey])
 
   useEffect(() => {
     if (!open) return
@@ -188,6 +200,7 @@ export function DateRangePicker({
 
   function dateClosed(date: string) {
     if (closedBefore && date < closedBefore) return true
+    if (maxDate && date > maxDate) return true
     return false
   }
 
@@ -229,12 +242,23 @@ export function DateRangePicker({
   }
 
   const previousMonthEnabled = !disabled && canBrowsePreviousMonth(month, today, allowPast || !closedBefore)
+  const previousYearEnabled = previousMonthEnabled
   const rangeStart = picking ? draft.start : start
   const rangeEnd = picking ? draft.start : end
+  const canClear = allowClear && Boolean(start || end)
 
   const calendar = (
     <>
       <div className="date-range-calendar-nav">
+        <button
+          type="button"
+          className="date-range-calendar-nav-btn"
+          onClick={() => previousYearEnabled && setMonth(shiftMonth(month, -12))}
+          disabled={!previousYearEnabled}
+          aria-label="Попередній рік"
+        >
+          <ChevronsLeft className="size-4" aria-hidden />
+        </button>
         <button
           type="button"
           className="date-range-calendar-nav-btn"
@@ -252,6 +276,14 @@ export function DateRangePicker({
           aria-label="Наступний місяць"
         >
           <ChevronRight className="size-4" aria-hidden />
+        </button>
+        <button
+          type="button"
+          className="date-range-calendar-nav-btn"
+          onClick={() => setMonth(shiftMonth(month, 12))}
+          aria-label="Наступний рік"
+        >
+          <ChevronsRight className="size-4" aria-hidden />
         </button>
       </div>
       <div className="date-range-calendar-week">
@@ -287,6 +319,7 @@ export function DateRangePicker({
           const closed = dateClosed(date)
           const inRange = Boolean(rangeStart && rangeEnd && date >= rangeStart && date <= rangeEnd)
           const isEdge = date === rangeStart || date === rangeEnd
+          const isToday = date === today
           return (
             <button
               key={date}
@@ -306,8 +339,9 @@ export function DateRangePicker({
                       : date.startsWith(month)
                         ? 'date-range-day-in-month'
                         : 'date-range-day-outside'
-              }`}
+              }${isToday ? ' date-range-day-today' : ''}`}
               aria-label={date}
+              aria-current={isToday ? 'date' : undefined}
               aria-pressed={inRange || undefined}
             >
               {Number(date.slice(8, 10))}
@@ -315,6 +349,18 @@ export function DateRangePicker({
           )
         })}
       </div>
+      {canClear ? (
+        <button
+          type="button"
+          className="date-range-calendar-clear"
+          onClick={() => {
+            onChange({ start: '', end: '' })
+            closePicker(true)
+          }}
+        >
+          Очистити
+        </button>
+      ) : null}
     </>
   )
 
@@ -328,16 +374,18 @@ export function DateRangePicker({
         aria-labelledby={labelId}
         aria-haspopup="dialog"
         aria-expanded={open}
+        aria-invalid={invalid || undefined}
         onMouseDown={(event) => {
           if (disabled || open) return
           event.preventDefault()
         }}
         onClick={openPicker}
-        className="date-range-picker-trigger"
+        className={`date-range-picker-trigger${invalid ? ' date-range-picker-trigger-invalid' : ''}`}
       >
         <span id={labelId} className={displayStart ? 'text-foreground' : 'text-muted-foreground'}>
           {display}
         </span>
+        <CalendarDays className="date-range-picker-icon" aria-hidden />
       </button>
       {open
         ? createPortal(
@@ -371,3 +419,5 @@ export function DateRangePicker({
     </div>
   )
 }
+
+export { DateRangePicker as DatePicker }

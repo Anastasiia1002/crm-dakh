@@ -1,5 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { Badge } from '@/components/ui/badge'
 import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
@@ -112,8 +113,28 @@ export function ReviewsListPage({ page }: { page?: ReviewListPage } = {}) {
         </Filter>
         <TextFilter label="Оцінка від" value={filters.minRating === undefined ? '' : String(filters.minRating)} onChange={(value) => update({ minRating: numberParam(value) })} />
         <TextFilter label="Оцінка до" value={filters.maxRating === undefined ? '' : String(filters.maxRating)} onChange={(value) => update({ maxRating: numberParam(value) })} />
-        <TextFilter label="Від дати" value={filters.from ?? ''} onChange={(value) => update({ from: value || undefined })} type="date" />
-        <TextFilter label="До дати" value={filters.to ?? ''} onChange={(value) => update({ to: value || undefined })} type="date" />
+        <label className="space-y-1 text-xs text-muted-foreground">
+          <span>Від дати</span>
+          <DateRangePicker
+            mode="single"
+            start={filters.from ?? ''}
+            allowPast
+            allowClear
+            placeholder="Оберіть дату"
+            onChange={({ start }) => update({ from: start || undefined })}
+          />
+        </label>
+        <label className="space-y-1 text-xs text-muted-foreground">
+          <span>До дати</span>
+          <DateRangePicker
+            mode="single"
+            start={filters.to ?? ''}
+            allowPast
+            allowClear
+            placeholder="Оберіть дату"
+            onChange={({ start }) => update({ to: start || undefined })}
+          />
+        </label>
         <TextFilter label="Ідентифікатор гостя" value={filters.guestId ?? ''} onChange={(value) => update({ guestId: value.trim() || undefined })} />
       </div>
       {!page && query.isLoading ? <PageSkeleton label="Завантаження відгуків…" /> : null}

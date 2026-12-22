@@ -91,6 +91,7 @@ assert(workspace.includes('DateRangePicker'), 'price period uses the shared rang
 assert(workspace.includes('onSaved'), 'successful apply returns to the calendar')
 assert(pageSource.includes('onSaved'), 'rates page closes the editor after a successful apply')
 assert(workspace.includes('roomIds'), 'workspace sends physical unit ids')
+assert(!workspace.includes('initialRoomIds'), 'reopening the editor does not restore the previous units')
 assert(workspace.includes('previewToken'), 'apply requires the preview token')
 assert(types.includes('publicOfferable: boolean'), 'RatePlan requires the flag')
 assert(!pageSource.includes('mocks/db'), 'rates page does not read mock inventory')
