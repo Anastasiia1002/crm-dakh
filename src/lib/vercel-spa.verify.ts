@@ -27,6 +27,8 @@ function fallsBack(pathname: string): boolean {
 
 assert(fallsBack('/login'), 'direct /login')
 assert(fallsBack('/invite'), 'direct /invite')
+assert(fallsBack('/forgot-password'), 'direct /forgot-password')
+assert(fallsBack('/reset-password'), 'direct /reset-password')
 assert(fallsBack('/admin'), 'direct /admin')
 assert(fallsBack('/admin/bookings'), 'direct /admin/bookings')
 assert(fallsBack('/admin/analytics'), 'direct /admin/analytics')

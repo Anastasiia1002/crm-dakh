@@ -6,8 +6,13 @@ import { Toaster } from 'sonner'
 import { AuthProvider } from '@/hooks/useAuth'
 import { claimStaleChunkReload, currentBuildId, hasUnsavedWork, noteRecoveredBuild } from '@/lib/chunk-load'
 import { queryClient } from '@/lib/queryClient'
+import { installPasswordResetMock } from '@/mocks/password-reset-mock'
 import { router } from '@/router'
 import './index.css'
+
+if (import.meta.env.DEV) {
+  installPasswordResetMock()
+}
 
 try {
   noteRecoveredBuild(currentBuildId(document), window.sessionStorage)
