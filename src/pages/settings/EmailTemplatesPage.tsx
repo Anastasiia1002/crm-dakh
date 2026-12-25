@@ -26,6 +26,7 @@ import { LoadingState } from '@/components/ui/states'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
+import { isSupportedEmailTemplateKey } from '@/lib/email-template-registry'
 import { errorMessage } from '@/lib/errors'
 import { hasPermission } from '@/lib/permissions'
 
@@ -60,7 +61,9 @@ export function EmailTemplatesPanel({ embedded = false }: { embedded?: boolean }
   const canEdit = hasPermission(user, 'settings.update')
   const list = useQuery({ queryKey: ['email-templates'], queryFn: listEmailTemplates, enabled: canRead })
   const [audience, setAudience] = useState<EmailAudience | 'branding'>('guest')
-  const templates = (list.data?.templates ?? []).filter((item) => (audience === 'branding' ? false : item.audience === audience))
+  const templates = (list.data?.templates ?? []).filter(
+    (item) => isSupportedEmailTemplateKey(item.key) && (audience === 'branding' ? false : item.audience === audience),
+  )
   const [selectedKey, setSelectedKey] = useState<string | null>(null)
   const [locale, setLocale] = useState<EmailLocale>('uk')
   const [dirty, setDirty] = useState(false)

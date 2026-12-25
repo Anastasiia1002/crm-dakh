@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Logo } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
@@ -60,9 +60,14 @@ export function LoginPage() {
         <Field label="Електронна пошта" error={form.formState.errors.email?.message}>
           <Input type="email" autoComplete="username" {...form.register('email')} />
         </Field>
-        <Field label="Пароль" error={form.formState.errors.password?.message}>
-          <Input type="password" autoComplete="current-password" {...form.register('password')} />
+        <Field label="Пароль" htmlFor="login-password" error={form.formState.errors.password?.message}>
+          <Input id="login-password" type="password" autoComplete="current-password" {...form.register('password')} />
         </Field>
+        <div className="flex justify-end">
+          <Link to="/forgot-password" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
+            Забули пароль?
+          </Link>
+        </div>
         {form.formState.errors.root ? (
           <p className="text-sm text-destructive">{form.formState.errors.root.message}</p>
         ) : null}

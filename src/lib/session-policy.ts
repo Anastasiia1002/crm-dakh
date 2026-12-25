@@ -38,7 +38,9 @@ export function sanitizeReturnPath(value: string | null | undefined): string {
   const trimmed = value.trim()
   if (!trimmed.startsWith('/') || trimmed.startsWith('//')) return '/admin'
   if (trimmed.includes('\\') || trimmed.includes('://')) return '/admin'
-  if (trimmed.startsWith('/login')) return '/admin'
+  if (trimmed.startsWith('/login') || trimmed.startsWith('/forgot-password') || trimmed.startsWith('/reset-password')) {
+    return '/admin'
+  }
   if (!trimmed.startsWith('/admin')) return '/admin'
   return trimmed.length > 512 ? '/admin' : trimmed
 }

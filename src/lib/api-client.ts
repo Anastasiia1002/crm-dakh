@@ -13,6 +13,7 @@ type ApiRequestOptions = {
   retry?: boolean
   signal?: AbortSignal
   timeoutMs?: number
+  cache?: RequestCache
 }
 
 type TokenResponse = {
@@ -110,6 +111,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       headers,
       body: options.body === undefined ? undefined : JSON.stringify(options.body),
       signal: timed.signal,
+      cache: options.cache,
     })
   } catch (error) {
     if (options.signal?.aborted || (error instanceof DOMException && error.name === 'AbortError' && options.signal?.aborted)) {
@@ -271,21 +273,27 @@ async function readSuccess<T>(response: Response): Promise<T> {
 async function readError(response: Response): Promise<ApiError> {
   let code: string | undefined
   let details: string[] | undefined
+  let retryAfterSeconds: number | undefined
   let message = 'Не вдалося виконати запит'
   try {
     const body: unknown = await response.json()
     if (body && typeof body === 'object') {
-      const record = body as { error?: unknown; message?: unknown; details?: unknown }
+      const record = body as { error?: unknown; message?: unknown; details?: unknown; retryAfterSeconds?: unknown }
       if (typeof record.error === 'string') code = record.error
       const safe = safeMessage(record.message)
       if (safe) message = safe
       details = safeDetails(record.details)
+      if (typeof record.retryAfterSeconds === 'number' && Number.isFinite(record.retryAfterSeconds)) {
+        retryAfterSeconds = Math.max(1, Math.ceil(record.retryAfterSeconds))
+      }
     }
   } catch {
     // Non-JSON error bodies stay on the generic message.
   }
 
-  if (response.status === 429) return new ApiError('Забагато спроб. Спробуйте пізніше.', 429, code)
+  if (response.status === 429) {
+    return new ApiError('Забагато спроб. Спробуйте пізніше.', 429, code, details, retryAfterSeconds)
+  }
   if (response.status >= 500) {
     return new ApiError('Сервер тимчасово недоступний. Спробуйте пізніше.', response.status, code)
   }

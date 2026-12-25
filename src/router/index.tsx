@@ -2,8 +2,10 @@ import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
 import { AdminLayout } from '@/layouts/AdminLayout'
+import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { InviteAcceptPage } from '@/pages/auth/InviteAcceptPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
+import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { RouteErrorPage } from '@/components/RouteErrorPage'
 import { AuthRestoreState, PageSkeleton } from '@/components/ui/page-status'
 import { SLOW_AUTH_MS } from '@/lib/session-policy'
@@ -75,6 +77,8 @@ export const router = createBrowserRouter(
       children: [
     { path: '/login', element: <LoginPage /> },
     { path: '/invite', element: <InviteAcceptPage /> },
+    { path: '/forgot-password', element: <ForgotPasswordPage /> },
+    { path: '/reset-password', element: <ResetPasswordPage /> },
     {
       path: '/admin',
       element: <RequireAuth />,
