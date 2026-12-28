@@ -4,6 +4,7 @@ import { useForm } from 'react-hook-form'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import type { AdminPromoCode } from '@/api/promoCodes'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -24,6 +25,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { useDeletePromo, usePromoCodes, useSavePromo, useTogglePromo } from '@/hooks/useHotel'
 import { errorMessage } from '@/lib/errors'
 import { formatDate, formatMoneyAmount } from '@/lib/format'
+import { hasPermission } from '@/lib/permissions'
 import { canManageRates } from '@/lib/roles'
 
 const MONEY_RE = /^(?:0|[1-9]\d{0,7})(?:\.\d{1,2})?$/
@@ -57,12 +59,17 @@ const schema = z
 
 export function PromoCodesPage() {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'promos.read')
   const canWrite = canManageRates(user)
-  const promos = usePromoCodes()
+  const promos = usePromoCodes({ enabled: canRead })
   const toggle = useTogglePromo()
   const remove = useDeletePromo()
   const [editing, setEditing] = useState<AdminPromoCode | 'new' | null>(null)
   const items = promos.data?.items ?? []
+
+  if (!canRead) {
+    return <AccessDenied detail="Промокоди доступні співробітникам із правом перегляду промокодів." />
+  }
 
   return (
     <div className="flex flex-col gap-4 md:gap-5">

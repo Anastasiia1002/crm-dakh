@@ -11,6 +11,11 @@ export function errorMessage(error: unknown) {
       return 'Сервер тимчасово недоступний. Спробуйте пізніше.'
     }
     if (error.status === 403) return error.message || 'Недостатньо прав.'
+    if (error.status === 429) {
+      return error.retryAfterSeconds
+        ? `Забагато спроб. Спробуйте через ${error.retryAfterSeconds} с.`
+        : 'Забагато спроб. Спробуйте пізніше.'
+    }
     if (error.status === 404) {
       if (error.code === 'SERVICE_NOT_FOUND') return 'Послугу не знайдено в цьому готелі.'
       if (error.code === 'INVITE_INVALID') return 'Запрошення недійсне або вже використане.'

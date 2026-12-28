@@ -1,10 +1,12 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { useAuth } from '@/hooks/useAuth'
 import { pricePeriodRange, type PricePeriodPresetId } from '@/lib/price-nights'
+import { hasPermission } from '@/lib/permissions'
 import { canManageRates } from '@/lib/roles'
 import { CurrentPricesCalendar } from './CurrentPricesCalendar'
 import { PriceWorkspace } from './PriceWorkspace'
@@ -15,6 +17,7 @@ export const LENGTH_STAY_POLICY =
 
 export function RatesPage() {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'pricing.read')
   const canWrite = canManageRates(user)
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'discounts' ? 'discounts' : 'prices'
@@ -28,6 +31,10 @@ export function RatesPage() {
   function openEditor() {
     setEditorEpoch((value) => value + 1)
     setEditor(true)
+  }
+
+  if (!canRead) {
+    return <AccessDenied detail="Ціни доступні співробітникам із правом перегляду тарифів." />
   }
 
   if (editor) {

@@ -23,11 +23,11 @@ export function useGuestList(query: GuestDirectoryQuery, options?: { enabled?: b
   })
 }
 
-export function useGuestProfile(id: string) {
+export function useGuestProfile(id: string, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['admin-guest', id],
     queryFn: ({ signal }) => getAdminGuest(id, signal),
-    enabled: Boolean(id),
+    enabled: (options?.enabled ?? true) && Boolean(id),
     staleTime: OPERATIONAL_STALE_TIME,
   })
 }

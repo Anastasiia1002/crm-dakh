@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { Controller, useForm } from 'react-hook-form'
+import { useBlocker } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -83,6 +84,17 @@ function OwnerSettings({
   const serialized = JSON.stringify(formValuesFromOwner(settings))
   const dirty = form.formState.isDirty
   usePreserveEdits(canEdit && dirty)
+  const blocker = useBlocker(canEdit && dirty)
+
+  useEffect(() => {
+    if (!dirty) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [dirty])
   const [confirm, setConfirm] = useState<'enable' | 'disable' | null>(null)
   const [pendingValues, setPendingValues] = useState<ReviewSettingsFormValues | null>(null)
   const update = useUpdateReviewSettings((next) => {
@@ -267,6 +279,18 @@ function OwnerSettings({
           if (!open && !update.isPending) setConfirm(null)
         }}
         onConfirm={confirmSave}
+      />
+      <ConfirmDialog
+        open={blocker.state === 'blocked'}
+        title="Є незбережені зміни"
+        description="Якщо піти зараз, зміни налаштувань відгуків не збережуться."
+        confirmLabel="Вийти без збереження"
+        onOpenChange={(open) => {
+          if (!open && blocker.state === 'blocked') blocker.reset()
+        }}
+        onConfirm={() => {
+          if (blocker.state === 'blocked') blocker.proceed()
+        }}
       />
     </>
   )

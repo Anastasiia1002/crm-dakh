@@ -29,7 +29,11 @@ assert.equal(hasPermission({ role: 'receptionist', permissions: ['settings.updat
 assert.match(types, /contactInboxEmail: string \| null/)
 assert.match(types, /contactInboxEmail\?: string/)
 assert.match(api, /method: 'PATCH'/)
-assert.doesNotMatch(page, /reset\(\)/)
+assert.doesNotMatch(page, /form\.reset\(/)
+assert.match(page, /blocker\.reset\(\)/)
+assert.match(page, /useBlocker\(canRead && sectionDirty\)/)
+assert.match(page, /const sectionDirty = /)
+assert.match(page, /Помилки форми лишаються в полях після невдалого збереження/)
 
 const schema = page.slice(page.indexOf('const hotelSchema'), page.indexOf('const bookingSchema'))
 assert.match(schema, /contactInboxEmail:/)

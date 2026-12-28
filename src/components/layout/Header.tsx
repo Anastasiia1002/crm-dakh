@@ -15,6 +15,7 @@ import { Sheet, SheetContent } from '@/components/ui/sheet'
 import { useAuth } from '@/hooks/useAuth'
 import { useDesktopNav } from '@/hooks/useDesktopNav'
 import { userRoleLabel } from '@/lib/labels'
+import { hasPermission } from '@/lib/permissions'
 import { initials } from '@/lib/utils'
 
 export function Header({
@@ -66,9 +67,11 @@ export function Header({
               <DropdownMenuItem asChild>
                 <Link to="/admin/profile">Мій профіль</Link>
               </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/admin/settings">Налаштування</Link>
-              </DropdownMenuItem>
+              {hasPermission(user, 'settings.read') ? (
+                <DropdownMenuItem asChild>
+                  <Link to="/admin/settings">Налаштування</Link>
+                </DropdownMenuItem>
+              ) : null}
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 onSelect={() => {

@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
-import { AdminLayout } from '@/layouts/AdminLayout'
 import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
 import { InviteAcceptPage } from '@/pages/auth/InviteAcceptPage'
 import { LoginPage } from '@/pages/auth/LoginPage'
@@ -10,6 +9,7 @@ import { RouteErrorPage } from '@/components/RouteErrorPage'
 import { AuthRestoreState, PageSkeleton } from '@/components/ui/page-status'
 import { SLOW_AUTH_MS } from '@/lib/session-policy'
 
+const AdminLayout = lazy(async () => ({ default: (await import('@/layouts/AdminLayout')).AdminLayout }))
 const DashboardPage = lazy(async () => ({ default: (await import('@/pages/dashboard/DashboardPage')).DashboardPage }))
 const AnalyticsPage = lazy(async () => ({ default: (await import('@/pages/analytics/AnalyticsPage')).AnalyticsPage }))
 const BookingsPage = lazy(async () => ({ default: (await import('@/pages/bookings/BookingsPage')).BookingsPage }))

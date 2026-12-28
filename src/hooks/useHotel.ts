@@ -8,11 +8,8 @@ import {
   uploadRoomTypeImage,
   deleteRoomBlock,
   deleteRoomTypeImage,
-  getAccommodations,
-  getBlocks,
   getRoom,
   getRoomType,
-  getRoomTypes,
   listAmenities,
   listRoomBlocks,
   listRoomHistory,
@@ -26,7 +23,6 @@ import {
   updateRoomType,
   updateRoomTypeImage,
 } from '@/api/accommodations'
-import { getCalendar } from '@/api/availability'
 import {
   createCancellationPolicy,
   createDayPriceRule,
@@ -35,12 +31,9 @@ import {
   createRoomPrice,
   deleteDayPriceRule,
   deleteLengthStayDiscount,
-  deletePricePeriod,
   deleteRoomPrice,
   getCancellationPolicy,
-  getPricePeriods,
   getRatePlan,
-  getRatePlans,
   getRoomPrice,
   listCancellationPolicies,
   listDayPriceRules,
@@ -53,15 +46,12 @@ import {
   previewLengthStay,
   previewPriceWorkspace,
   applyPriceWorkspace,
-  savePricePeriod,
-  saveRatePlan,
   updateCancellationPolicy,
   updateDayPriceRule,
   updateLengthStayDiscount,
   updateRatePlan,
   updateRoomPrice,
 } from '@/api/rates'
-import { getServices, saveService, setServiceActive } from '@/api/services'
 import {
   createAdminPromoCode,
   deleteAdminPromoCode,
@@ -70,28 +60,21 @@ import {
   type AdminPromoWrite,
 } from '@/api/promoCodes'
 import {
-  deletePolicy,
   getHotelBookingSettings,
   getHotelSettings,
-  getPolicies,
-  getSettings,
-  savePolicy,
   updateHotelBookingSettings,
   updateHotelSettings,
-  updateSettings,
 } from '@/api/settings'
 import {
   changeAdminPassword,
   createAdminUser,
   inviteAdminUser,
   listAdminInvitations,
-  getAudit,
   listAdminUsers,
   revokeAdminSessions,
   updateAdminUser,
 } from '@/api/users'
 import type {
-  AccommodationKind,
   AdminUserListQuery,
   CancellationPolicyListQuery,
   HotelBookingSettings,
@@ -122,23 +105,11 @@ function useRefresh() {
   }
 }
 
-/** Mock inventory for bookings / calendar / rates until those modules migrate. */
-export function useAccommodations() {
-  return useQuery({ queryKey: ['accommodations'], queryFn: getAccommodations })
-}
-
-export function useRoomTypes() {
-  return useQuery({ queryKey: ['room-types'], queryFn: getRoomTypes })
-}
-
-export function useBlocks() {
-  return useQuery({ queryKey: ['blocks'], queryFn: getBlocks })
-}
-
-export function useAdminRoomTypes(query: RoomTypeListQuery = {}) {
+export function useAdminRoomTypes(query: RoomTypeListQuery = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['admin-room-types', query],
-    queryFn: () => listRoomTypes(query),
+    queryFn: ({ signal }) => listRoomTypes(query, signal),
+    enabled: options?.enabled ?? true,
     staleTime: CATALOG_STALE_TIME,
   })
 }
@@ -161,11 +132,11 @@ export function useAdminRoomType(id: string | undefined) {
   })
 }
 
-export function useAdminRoom(id: string | undefined) {
+export function useAdminRoom(id: string | undefined, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['admin-room', id],
     queryFn: () => getRoom(id!),
-    enabled: Boolean(id),
+    enabled: (options?.enabled ?? true) && Boolean(id),
     staleTime: CATALOG_STALE_TIME,
   })
 }
@@ -180,10 +151,11 @@ export function useAdminRooms(query: RoomListQuery = {}, options?: { enabled?: b
 }
 
 /** Every room page for the hotel. Failure means the list is incomplete and must not be saved as complete. */
-export function useAllAdminRooms(query: Omit<RoomListQuery, 'page' | 'limit'> = {}) {
+export function useAllAdminRooms(query: Omit<RoomListQuery, 'page' | 'limit'> = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['admin-rooms-all', query],
     queryFn: ({ signal }) => listAllRooms(query, signal),
+    enabled: options?.enabled ?? true,
     staleTime: CATALOG_STALE_TIME,
   })
 }
@@ -340,42 +312,11 @@ export function useDeleteAdminRoomTypeImage() {
   })
 }
 
-export function useCalendar(from: string, days: number, kind: AccommodationKind | 'all') {
-  return useQuery({
-    queryKey: ['calendar', from, days, kind],
-    queryFn: () => getCalendar(from, days, kind),
-  })
-}
-
-/** Mock rate plans for bookings until booking rates migrate. */
-export function useRatePlans() {
-  return useQuery({ queryKey: ['rate-plans'], queryFn: getRatePlans })
-}
-
-/** Mock seasonal prices for bookings. */
-export function usePricePeriods() {
-  return useQuery({ queryKey: ['prices'], queryFn: getPricePeriods })
-}
-
-export function useSaveRatePlan() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: saveRatePlan, onSuccess: () => refresh(['rate-plans']) })
-}
-
-export function useSavePricePeriod() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: savePricePeriod, onSuccess: () => refresh(['prices']) })
-}
-
-export function useDeletePricePeriod() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: deletePricePeriod, onSuccess: () => refresh(['prices']) })
-}
-
-export function useAdminRatePlans(query: RatePlanListQuery = {}) {
+export function useAdminRatePlans(query: RatePlanListQuery = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['admin-rate-plans', query],
     queryFn: ({ signal }) => listRatePlans(query, signal),
+    enabled: options?.enabled ?? true,
     staleTime: CATALOG_STALE_TIME,
   })
 }
@@ -604,25 +545,13 @@ export function usePreviewAdminLengthStay() {
   return useMutation({ mutationFn: previewLengthStay })
 }
 
-export function useServices() {
-  return useQuery({ queryKey: ['services'], queryFn: getServices })
-}
-
-export function useSaveService() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: saveService, onSuccess: () => refresh(['services']) })
-}
-
-export function useToggleService() {
-  const refresh = useRefresh()
-  return useMutation({
-    mutationFn: ({ id, active }: { id: string; active: boolean }) => setServiceActive(id, active),
-    onSuccess: () => refresh(['services']),
+export function usePromoCodes(options?: { enabled?: boolean }) {
+  return useQuery({
+    queryKey: ['promo-codes'],
+    queryFn: ({ signal }) => listAdminPromoCodes(signal),
+    enabled: options?.enabled ?? true,
+    staleTime: CATALOG_STALE_TIME,
   })
-}
-
-export function usePromoCodes() {
-  return useQuery({ queryKey: ['promo-codes'], queryFn: () => listAdminPromoCodes() })
 }
 
 export function useSavePromo() {
@@ -688,35 +617,12 @@ export function useUpdateHotelBookingSettings() {
   })
 }
 
-export function useSettings() {
-  return useQuery({ queryKey: ['settings'], queryFn: getSettings })
-}
-
-export function useUpdateSettings() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: updateSettings, onSuccess: () => refresh(['settings']) })
-}
-
-/** Mock booking policies (refund ladder). Admin Settings/Rates use admin-cancellation-policies. */
-export function usePolicies() {
-  return useQuery({ queryKey: ['policies'], queryFn: getPolicies })
-}
-
-export function useSavePolicy() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: savePolicy, onSuccess: () => refresh(['policies']) })
-}
-
-export function useDeletePolicy() {
-  const refresh = useRefresh()
-  return useMutation({ mutationFn: deletePolicy, onSuccess: () => refresh(['policies']) })
-}
-
 export function useUsers(query: AdminUserListQuery = {}, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: ['users', query],
-    queryFn: () => listAdminUsers(query),
+    queryFn: ({ signal }) => listAdminUsers(query, signal),
     enabled: options?.enabled ?? true,
+    staleTime: CATALOG_STALE_TIME,
   })
 }
 
@@ -734,10 +640,6 @@ export function useInviteAdminUser() {
     mutationFn: inviteAdminUser,
     onSuccess: () => refresh(['users', 'admin-invitations']),
   })
-}
-
-export function useAudit() {
-  return useQuery({ queryKey: ['audit'], queryFn: getAudit })
 }
 
 export function useCreateAdminUser() {

@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { getRoomType } from '@/api/accommodations'
 import { BlockDatesDialog } from '@/components/accommodations/BlockDatesDialog'
 import { BlockDetailsDialog } from '@/components/accommodations/BlockDetailsDialog'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
@@ -40,12 +41,15 @@ import {
   catalogActivityLabel,
   type InventoryActiveFilter,
 } from '@/lib/inventory-status'
+import { hasPermission } from '@/lib/permissions'
 import { canManageAccommodations } from '@/lib/roles'
 import type { Accommodation, Block, RoomType, RoomTypeKind } from '@/types'
 
 const PAGE_SIZE = 20
 
 export function AccommodationsPage() {
+  const { user } = useAuth()
+  const canRead = hasPermission(user, 'accommodations.read')
   const [params, setParams] = useSearchParams()
   const tab = params.get('tab') === 'cottages' ? 'cottages' : 'rooms'
   const [unitPage, setUnitPage] = useState(1)
@@ -62,13 +66,13 @@ export function AccommodationsPage() {
     search: unitSearchApplied || undefined,
     kind: inventoryKind,
     active,
-  })
+  }, { enabled: canRead })
   const typesQuery = useAdminRoomTypes({
     page: 1,
     limit: 100,
     kind: inventoryKind,
     active,
-  })
+  }, { enabled: canRead })
 
   function onInventoryFilterChange(value: InventoryActiveFilter) {
     setInventoryFilter(value)
@@ -76,6 +80,9 @@ export function AccommodationsPage() {
   }
 
   const unitsLoading = roomsQuery.isLoading && !roomsQuery.data
+  if (!canRead) {
+    return <AccessDenied detail="Номери та будиночки доступні співробітникам із правом перегляду розміщень." />
+  }
   if (unitsLoading) return <LoadingState />
 
   if (roomsQuery.isError) {

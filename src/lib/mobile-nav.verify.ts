@@ -17,6 +17,8 @@ const sidebar = readFileSync(new URL('../components/layout/Sidebar.tsx', import.
 assert(hook.includes("'(min-width: 1024px)'"), 'desktop nav follows the lg breakpoint')
 assert(hook.includes('matchMedia'), 'viewport changes unmount the unused nav')
 assert(layout.includes('useDesktopNav'), 'the shell only mounts one sidebar at a time')
+assert(layout.includes('href="#main-content"'), 'keyboard users can skip the chrome')
+assert(layout.includes('id="main-content"'), 'the skip link lands on the page content')
 assert(layout.includes('{desktop ? ('), 'the desktop aside is absent on small screens')
 assert(!layout.includes('hidden lg:'), 'desktop nav is not CSS-hidden while still in the tree')
 assert(header.includes('useDesktopNav'), 'the header does not keep a closed desktop sheet mounted')

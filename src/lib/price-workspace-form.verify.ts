@@ -56,6 +56,8 @@ assert(workspace.includes('PRICE_WORKSPACE_UNITS_PLACEHOLDER'), 'units placehold
 assert(!workspace.includes('initialFirstNight') && !workspace.includes('initialRoomIds'), 'workspace does not accept restored values')
 assert(!workspace.includes('localStorage') && !workspace.includes('sessionStorage'), 'workspace does not persist form state')
 assert(workspace.includes('applyMutation.isPending'), 'save stays locked while the request is in flight')
+assert(workspace.includes('useBlocker(dirty && !saving)'), 'leaving a dirty pricing editor is blocked')
+assert(workspace.includes('beforeunload'), 'refreshing a dirty pricing editor is warned')
 assert(workspace.includes('їхні збережені суми не зміняться') || workspace.includes('збережені суми'), 'booking totals stay unchanged')
 assert(!page.includes('initialRoomIds') && !page.includes('highlightedRoomIds'), 'reopening does not restore units or highlights')
 assert(page.includes('key={editorEpoch}'), 'each open remounts a clean editor')

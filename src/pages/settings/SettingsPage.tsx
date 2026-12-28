@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { hasPermission } from '@/lib/permissions'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { EmptyState, LoadingState, SectionHeading } from '@/components/ui/states'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
@@ -135,22 +136,23 @@ function parseSettingsTab(value: string | null): SettingsTab {
 
 export function SettingsPage() {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'settings.read')
   const canEdit = hasPermission(user, 'settings.update')
   const canEditPolicies = canManageRates(user)
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
   const tab = parseSettingsTab(requestedTab)
-  const hotel = useHotelSettings({ enabled: tab === 'general' || tab === 'integrations' })
-  const booking = useHotelBookingSettings({ enabled: tab === 'booking' })
+  const hotel = useHotelSettings({ enabled: canRead && (tab === 'general' || tab === 'integrations') })
+  const booking = useHotelBookingSettings({ enabled: canRead && tab === 'booking' })
   const [policyPage, setPolicyPage] = useState(1)
-  const policies = useAdminCancellationPolicies({ page: policyPage, limit: POLICY_PAGE_SIZE }, { enabled: tab === 'booking' })
+  const policies = useAdminCancellationPolicies({ page: policyPage, limit: POLICY_PAGE_SIZE }, { enabled: canRead && tab === 'booking' })
   const [editing, setEditing] = useState<CancellationPolicy | 'new' | null>(null)
   const [hotelDirty, setHotelDirty] = useState(false)
   const [bookingDirty, setBookingDirty] = useState(false)
   const onHotelDirty = useCallback((dirty: boolean) => setHotelDirty(dirty), [])
   const onBookingDirty = useCallback((dirty: boolean) => setBookingDirty(dirty), [])
   const sectionDirty = (tab === 'general' && hotelDirty) || (tab === 'booking' && (bookingDirty || editing !== null))
-  const blocker = useBlocker(sectionDirty)
+  const blocker = useBlocker(canRead && sectionDirty)
 
   useEffect(() => {
     if (requestedTab === tab) return
@@ -174,6 +176,10 @@ export function SettingsPage() {
     const params = new URLSearchParams(searchParams)
     params.set('tab', next)
     setSearchParams(params)
+  }
+
+  if (!canRead) {
+    return <AccessDenied detail="Налаштування готелю доступні співробітникам із правом перегляду налаштувань." />
   }
 
   return (

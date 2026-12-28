@@ -44,10 +44,12 @@ export function Sidebar({ onNavigate }: { onNavigate?: () => void }) {
   const primaryItems = primaryNav.filter((item) => {
     if (item.to === '/admin/analytics') return canReadAnalytics(user)
     if (item.to === '/admin/reviews') return hasPermission(user, 'reviews.read') || hasPermission(user, 'reviews.invitations.read')
+    if (item.permission) return hasPermission(user, item.permission)
     return true
   })
   const secondaryItems = secondaryNav.filter((item) => {
     if (item.to === '/admin/users') return canAccessUsersPage(user)
+    if (item.permission) return hasPermission(user, item.permission)
     return true
   })
 

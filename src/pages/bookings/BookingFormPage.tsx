@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { listAllRooms, listAllRoomTypes } from '@/api/accommodations'
 import { AdminBookingForm } from '@/components/bookings/AdminBookingForm'
 import { Button } from '@/components/ui/button'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { PageSkeleton, QueryErrorState } from '@/components/ui/page-status'
 import { PendingOverlay } from '@/components/ui/pending-overlay'
 import {
@@ -12,7 +13,9 @@ import {
   useCreateAdminBooking,
   useUpdateAdminBooking,
 } from '@/hooks/useBookings'
+import { useAuth } from '@/hooks/useAuth'
 import { useAdminRatePlans } from '@/hooks/useHotel'
+import { hasPermission } from '@/lib/permissions'
 import { withReferencedRoom } from '@/lib/accommodation-labels'
 import { adminBookingRef, formatAdminBookingMoney, parseCalendarPrefill } from '@/lib/admin-booking-view'
 import { classifyMutationFailure, type MutationKind, type MutationPhase } from '@/lib/mutation-action'
@@ -24,19 +27,25 @@ export function BookingFormPage() {
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const isEdit = Boolean(id)
+  const { user } = useAuth()
+  const canCreate = hasPermission(user, 'bookings.create')
+  const canUpdate = hasPermission(user, 'bookings.update')
+  const allowed = isEdit ? canUpdate : canCreate
 
-  const bookingQuery = useAdminBooking(id ?? '')
+  const bookingQuery = useAdminBooking(id ?? '', { enabled: allowed })
   const roomsQuery = useQuery({
     queryKey: ['admin-rooms-all', { active: true }],
     queryFn: ({ signal }) => listAllRooms({ active: true }, signal),
+    enabled: allowed,
     staleTime: CATALOG_STALE_TIME,
   })
   const typesQuery = useQuery({
     queryKey: ['admin-room-types-all', { active: undefined }],
     queryFn: ({ signal }) => listAllRoomTypes({}, signal),
+    enabled: allowed,
     staleTime: CATALOG_STALE_TIME,
   })
-  const plansQuery = useAdminRatePlans({ page: 1, limit: 100, active: true })
+  const plansQuery = useAdminRatePlans({ page: 1, limit: 100, active: true }, { enabled: allowed })
   const createMutation = useCreateAdminBooking()
   const updateMutation = useUpdateAdminBooking(id ?? '')
   const [created, setCreated] = useState<AdminBookingDetail | null>(null)
@@ -70,6 +79,14 @@ export function BookingFormPage() {
   useEffect(() => {
     if (!submitting && blocker.state === 'blocked') blocker.proceed()
   }, [blocker, submitting])
+
+  if (!allowed) {
+    return (
+      <AccessDenied
+        detail={isEdit ? 'Редагування бронювання потребує права змінювати бронювання.' : 'Створення бронювання потребує відповідного права.'}
+      />
+    )
+  }
 
   if (created) {
     return (

@@ -2,8 +2,6 @@ import { apiRequest, authorizedFormUpload } from '@/lib/api-client'
 import { ApiError } from '@/lib/api-error'
 import { assignedAmenityKeys } from '@/lib/amenities'
 import { collectPagedRooms, RoomPageError } from '@/lib/room-pages'
-import { delay } from '@/mocks/delay'
-import * as db from '@/mocks/db'
 import type {
   Accommodation,
   AccommodationPage,
@@ -24,10 +22,6 @@ import type {
   RoomHistoryPage,
 } from '@/types'
 
-function clone<T>(value: T): T {
-  return structuredClone(value)
-}
-
 function querySuffix(params: Record<string, string | number | boolean | undefined>) {
   const search = new URLSearchParams()
   for (const [key, value] of Object.entries(params)) {
@@ -36,22 +30,6 @@ function querySuffix(params: Record<string, string | number | boolean | undefine
   }
   const suffix = search.toString()
   return suffix ? `?${suffix}` : ''
-}
-
-/** Mock inventory for bookings / calendar / rates until those phases migrate. */
-export async function getRoomTypes() {
-  await delay()
-  return clone(db.roomTypes)
-}
-
-export async function getAccommodations() {
-  await delay()
-  return clone(db.accommodations)
-}
-
-export async function getBlocks() {
-  await delay()
-  return clone(db.blocks)
 }
 
 function placeholderAmenity(key: string): Amenity {

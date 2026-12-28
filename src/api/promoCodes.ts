@@ -31,9 +31,9 @@ export type AdminPromoWrite = {
   active?: boolean
 }
 
-export async function listAdminPromoCodes(page = 1, limit = 100): Promise<AdminPromoPage> {
+export async function listAdminPromoCodes(signal?: AbortSignal, page = 1, limit = 100): Promise<AdminPromoPage> {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) })
-  return apiRequest(`/api/admin/promo-codes?${params}`)
+  return apiRequest(`/api/admin/promo-codes?${params}`, { signal })
 }
 
 export async function createAdminPromoCode(input: AdminPromoWrite): Promise<AdminPromoCode> {

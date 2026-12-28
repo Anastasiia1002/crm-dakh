@@ -14,30 +14,32 @@ import {
   Users,
   type LucideIcon,
 } from 'lucide-react'
+import type { Permission } from '@/lib/permissions'
 
 export type NavItem = {
   to: string
   label: string
   icon: LucideIcon
   end?: boolean
+  permission?: Permission
 }
 
 export const primaryNav: NavItem[] = [
-  { to: '/admin', label: 'Огляд', icon: House, end: true },
-  { to: '/admin/analytics', label: 'Аналітика', icon: BarChart3 },
-  { to: '/admin/bookings', label: 'Бронювання', icon: NotebookPen },
-  { to: '/admin/inquiries', label: 'Запити', icon: MessageSquare },
-  { to: '/admin/calendar', label: 'Шахматка', icon: CalendarDays },
-  { to: '/admin/guests', label: 'Клієнти', icon: ContactRound },
-  { to: '/admin/accommodations', label: 'Номери та будиночки', icon: BedDouble },
-  { to: '/admin/rates', label: 'Ціни', icon: Tags },
-  { to: '/admin/services', label: 'Послуги', icon: ConciergeBell },
-  { to: '/admin/promo-codes', label: 'Промокоди', icon: Ticket },
+  { to: '/admin', label: 'Огляд', icon: House, end: true, permission: 'dashboard.read' },
+  { to: '/admin/analytics', label: 'Аналітика', icon: BarChart3, permission: 'analytics.read' },
+  { to: '/admin/bookings', label: 'Бронювання', icon: NotebookPen, permission: 'bookings.read' },
+  { to: '/admin/inquiries', label: 'Запити', icon: MessageSquare, permission: 'bookings.read' },
+  { to: '/admin/calendar', label: 'Шахматка', icon: CalendarDays, permission: 'accommodations.read' },
+  { to: '/admin/guests', label: 'Клієнти', icon: ContactRound, permission: 'guests.read' },
+  { to: '/admin/accommodations', label: 'Номери та будиночки', icon: BedDouble, permission: 'accommodations.read' },
+  { to: '/admin/rates', label: 'Ціни', icon: Tags, permission: 'pricing.read' },
+  { to: '/admin/services', label: 'Послуги', icon: ConciergeBell, permission: 'services.read' },
+  { to: '/admin/promo-codes', label: 'Промокоди', icon: Ticket, permission: 'promos.read' },
   { to: '/admin/reviews', label: 'Відгуки', icon: Star },
 ]
 
 export const secondaryNav: NavItem[] = [
-  { to: '/admin/settings', label: 'Налаштування', icon: Settings },
+  { to: '/admin/settings', label: 'Налаштування', icon: Settings, permission: 'settings.read' },
   { to: '/admin/users', label: 'Користувачі', icon: Users },
 ]
 

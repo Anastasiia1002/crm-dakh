@@ -23,10 +23,11 @@ export function useAdminServices(options?: { enabled?: boolean }) {
   })
 }
 
-export function useManagedAdminServices() {
+export function useManagedAdminServices(options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: adminManagedServicesQueryKey,
     queryFn: ({ signal }) => listManagedAdminServices(signal),
+    enabled: options?.enabled ?? true,
     staleTime: CATALOG_STALE_TIME,
   })
 }
