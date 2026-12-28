@@ -9,6 +9,7 @@ export function shouldRetryQuery(failureCount: number, error: unknown): boolean 
   if (error instanceof ApiError && error.status === 400) return false
   if (error instanceof ApiError && error.status === 404) return false
   if (error instanceof ApiError && error.status === 409) return false
+  if (error instanceof ApiError && error.status === 429) return false
   return isRecoverableConnectionError(error)
 }
 

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
+import { Link, useBlocker } from 'react-router-dom'
 import { toast } from 'sonner'
 import { listAllRoomTypes } from '@/api/accommodations'
 import { DateRangePicker } from '@/components/dates/DateRangePicker'
@@ -33,6 +33,7 @@ import {
 } from '@/lib/price-workspace-form'
 import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 import { canManageRates } from '@/lib/roles'
+import { usePreserveEdits } from '@/lib/unsaved-work'
 import type { PriceWorkspacePreview } from '@/types'
 
 const WEEKDAY_FIELDS = [
@@ -53,19 +54,51 @@ export function PriceWorkspace({
   onSaved?: () => void
 }) {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'pricing.read')
   const canWrite = canManageRates(user)
   const canOpenBooking = hasPermission(user, 'bookings.read')
-  const rooms = useAllAdminRooms()
+  const rooms = useAllAdminRooms({}, { enabled: canRead })
   const types = useQuery({
     queryKey: ['admin-room-types-all', { active: undefined }],
     queryFn: ({ signal }) => listAllRoomTypes({}, signal),
+    enabled: canRead,
     staleTime: CATALOG_STALE_TIME,
   })
   const [form, setForm] = useState(() => emptyPriceWorkspaceForm())
   const [preview, setPreview] = useState<PriceWorkspacePreview | null>(null)
+  const [leaveConfirm, setLeaveConfirm] = useState(false)
   const previewMutation = usePreviewPriceWorkspace()
   const applyMutation = useApplyPriceWorkspace()
   const saving = applyMutation.isPending || previewMutation.isPending
+  const dirty =
+    form.preset !== '' ||
+    form.roomIds.length > 0 ||
+    form.firstNight !== '' ||
+    form.lastNight !== '' ||
+    form.price !== '' ||
+    form.byWeekday ||
+    form.weekdayPrices.some((value) => value !== '') ||
+    form.unitQuery !== ''
+  const blocker = useBlocker(dirty && !saving)
+  usePreserveEdits(dirty)
+
+  useEffect(() => {
+    if (!dirty) return
+    const onLeave = (event: BeforeUnloadEvent) => {
+      event.preventDefault()
+      event.returnValue = ''
+    }
+    window.addEventListener('beforeunload', onLeave)
+    return () => window.removeEventListener('beforeunload', onLeave)
+  }, [dirty])
+
+  function requestBack() {
+    if (dirty) {
+      setLeaveConfirm(true)
+      return
+    }
+    onBack?.()
+  }
 
   const selectedUnits = useMemo(
     () => (rooms.data ?? []).filter((room) => form.roomIds.includes(room.id)),
@@ -197,7 +230,7 @@ export function PriceWorkspace({
         description="Збережена ціна одразу діє для нових бронювань обраних номерів і будиночків. Уже створені бронювання зберігають свої суми."
         actions={
           onBack ? (
-            <Button type="button" variant="outline" onClick={onBack}>
+            <Button type="button" variant="outline" onClick={requestBack}>
               Поточні ціни
             </Button>
           ) : null
@@ -387,6 +420,22 @@ export function PriceWorkspace({
         }}
         onConfirm={() => {
           void save(Boolean(preview?.needsReplace), preview?.previewToken, true)
+        }}
+      />
+      <ConfirmDialog
+        open={leaveConfirm || blocker.state === 'blocked'}
+        title="Є незбережені зміни"
+        description="Якщо піти зараз, зміни цін не збережуться."
+        confirmLabel="Вийти без збереження"
+        onOpenChange={(open) => {
+          if (open) return
+          setLeaveConfirm(false)
+          if (blocker.state === 'blocked') blocker.reset()
+        }}
+        onConfirm={() => {
+          setLeaveConfirm(false)
+          if (blocker.state === 'blocked') blocker.proceed()
+          else onBack?.()
         }}
       />
     </section>

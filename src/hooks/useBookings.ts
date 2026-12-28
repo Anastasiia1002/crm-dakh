@@ -13,16 +13,6 @@ import {
   releaseAdminReservation,
   updateAdminBooking,
 } from '@/api/admin-bookings'
-import {
-  createBooking,
-  getBooking,
-  getBookings,
-  getDashboard,
-  getGuests,
-  setBookingStatus,
-  updateBooking,
-  updatePayment,
-} from '@/api/bookings'
 import { toAdminBookingListQuery } from '@/lib/admin-booking-view'
 import { OPERATIONAL_STALE_TIME } from '@/lib/queryClient'
 import type {
@@ -31,11 +21,6 @@ import type {
   AdminBookingListFilters,
   AdminBookingQuoteInput,
   AdminBookingUpdateInput,
-  BookingFilters,
-  BookingStatus,
-  BookingWriteInput,
-  PaymentMethod,
-  PaymentStatus,
 } from '@/types'
 
 export const adminBookingsQueryKey = ['admin-bookings'] as const
@@ -55,11 +40,11 @@ export function useAdminBookings(filters: AdminBookingListFilters, options?: { e
 }
 
 /** Real admin booking detail — GET /api/admin/bookings/:id */
-export function useAdminBooking(id: string) {
+export function useAdminBooking(id: string, options?: { enabled?: boolean }) {
   return useQuery({
     queryKey: adminBookingQueryKey(id),
     queryFn: ({ signal }) => getAdminBooking(id, signal),
-    enabled: Boolean(id),
+    enabled: (options?.enabled ?? true) && Boolean(id),
     staleTime: OPERATIONAL_STALE_TIME,
   })
 }
@@ -141,85 +126,6 @@ export function useAdminBookingStatus(id: string) {
       if (input.action === 'release') return releaseAdminReservation(id)
       return cancelAdminBooking(id, input.cancel ?? {})
     },
-    onSuccess: invalidate,
-  })
-}
-
-/** @deprecated Mock list — dashboard / legacy only. Prefer useAdminBookings. */
-export function useBookings(filters: BookingFilters) {
-  return useQuery({
-    queryKey: ['bookings', filters],
-    queryFn: () => getBookings(filters),
-  })
-}
-
-/** @deprecated Mock detail — legacy form only. Prefer useAdminBooking. */
-export function useBooking(id: string) {
-  return useQuery({
-    queryKey: ['booking', id],
-    queryFn: () => getBooking(id),
-    enabled: Boolean(id),
-  })
-}
-
-export function useGuests() {
-  return useQuery({
-    queryKey: ['guests'],
-    queryFn: getGuests,
-  })
-}
-
-export function useDashboard() {
-  return useQuery({
-    queryKey: ['dashboard'],
-    queryFn: getDashboard,
-  })
-}
-
-function useInvalidateBookings() {
-  const queryClient = useQueryClient()
-  return () => {
-    void queryClient.invalidateQueries({ queryKey: ['bookings'] })
-    void queryClient.invalidateQueries({ queryKey: ['booking'] })
-    invalidateAdminBookingQueries(queryClient)
-    void queryClient.invalidateQueries({ queryKey: ['dashboard'] })
-    void queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    void queryClient.invalidateQueries({ queryKey: ['guests'] })
-    void queryClient.invalidateQueries({ queryKey: ['promo-codes'] })
-    void queryClient.invalidateQueries({ queryKey: ['audit'] })
-  }
-}
-
-export function useCreateBooking() {
-  const invalidate = useInvalidateBookings()
-  return useMutation({
-    mutationFn: (input: BookingWriteInput) => createBooking(input),
-    onSuccess: invalidate,
-  })
-}
-
-export function useUpdateBooking(id: string) {
-  const invalidate = useInvalidateBookings()
-  return useMutation({
-    mutationFn: (input: BookingWriteInput) => updateBooking(id, input),
-    onSuccess: invalidate,
-  })
-}
-
-export function useBookingStatus(id: string) {
-  const invalidate = useInvalidateBookings()
-  return useMutation({
-    mutationFn: ({ status, cancelReason }: { status: BookingStatus; cancelReason?: string }) =>
-      setBookingStatus(id, status, cancelReason),
-    onSuccess: invalidate,
-  })
-}
-
-export function useUpdatePayment(id: string) {
-  const invalidate = useInvalidateBookings()
-  return useMutation({
-    mutationFn: (input: { paymentStatus: PaymentStatus; paymentMethod: PaymentMethod | null }) =>
-      updatePayment(id, input.paymentStatus, input.paymentMethod),
     onSuccess: invalidate,
   })
 }

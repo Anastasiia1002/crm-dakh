@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useMemo, type ReactNode } from 'react'
 import { login, logout, restoreSession } from '@/api/auth'
 import { isRecoverableConnectionError } from '@/lib/session-policy'
 import type { AdminUser } from '@/types'
@@ -44,17 +44,36 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   })
 
-  const value: AuthContextValue = {
-    user: session.data ?? null,
-    isLoading: session.isPending && session.isFetching,
-    restoreError: session.error,
-    canRetryRestore: session.isError && isRecoverableConnectionError(session.error),
-    retryRestore: () => {
-      void session.refetch()
-    },
-    login: (email, password) => loginMutation.mutateAsync({ email, password }),
-    logout: () => logoutMutation.mutateAsync(),
-  }
+  const retryRestore = useCallback(() => {
+    void session.refetch()
+  }, [session.refetch])
+  const loginUser = useCallback(
+    (email: string, password: string) => loginMutation.mutateAsync({ email, password }),
+    [loginMutation.mutateAsync],
+  )
+  const logoutUser = useCallback(() => logoutMutation.mutateAsync(), [logoutMutation.mutateAsync])
+
+  const value = useMemo<AuthContextValue>(
+    () => ({
+      user: session.data ?? null,
+      isLoading: session.isPending && session.isFetching,
+      restoreError: session.error,
+      canRetryRestore: session.isError && isRecoverableConnectionError(session.error),
+      retryRestore,
+      login: loginUser,
+      logout: logoutUser,
+    }),
+    [
+      session.data,
+      session.isPending,
+      session.isFetching,
+      session.error,
+      session.isError,
+      retryRestore,
+      loginUser,
+      logoutUser,
+    ],
+  )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

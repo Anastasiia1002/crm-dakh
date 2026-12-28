@@ -12,6 +12,7 @@ import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
 import { AccommodationSelectGroups } from '@/components/bookings/AccommodationSelectGroups'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { PageSkeleton } from '@/components/ui/page-status'
 import { EmptyState } from '@/components/ui/states'
 import { useAuth } from '@/hooks/useAuth'
@@ -22,6 +23,7 @@ import { adminBookingDateFilterReady, toAdminBookingListQuery } from '@/lib/admi
 import { downloadBookingsCsv, downloadCsvBlob } from '@/lib/booking-export'
 import { errorMessage } from '@/lib/errors'
 import { adminBookingSourceLabel, bookingStatusLabel } from '@/lib/labels'
+import { hasPermission } from '@/lib/permissions'
 import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 import type { AdminBookingListFilters, AdminBookingSource, BookingStatus } from '@/types'
 
@@ -35,6 +37,8 @@ function dateParam(value: string | null) {
 
 export function BookingsPage() {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'bookings.read')
+  const canCreate = hasPermission(user, 'bookings.create')
   const [searchParams] = useSearchParams()
   const [search, setSearch] = useState('')
   const deferredSearch = useDeferredValue(search)
@@ -72,11 +76,12 @@ export function BookingsPage() {
     [cancelledFrom, cancelledTo, checkIn, checkOut, createdLocalFrom, createdLocalTo, dateGuard.ok, deferredSearch, page, roomId, source, status],
   )
 
-  const bookings = useAdminBookings(filters, { enabled: dateGuard.ok || (!checkIn && !checkOut) })
-  const rooms = useAllAdminRooms()
+  const bookings = useAdminBookings(filters, { enabled: canRead && (dateGuard.ok || (!checkIn && !checkOut)) })
+  const rooms = useAllAdminRooms({}, { enabled: canRead })
   const roomTypes = useQuery({
     queryKey: ['admin-room-types-all', { active: undefined }],
     queryFn: ({ signal }) => listAllRoomTypes({}, signal),
+    enabled: canRead,
     staleTime: CATALOG_STALE_TIME,
   })
 
@@ -91,6 +96,10 @@ export function BookingsPage() {
     setCheckIn('')
     setCheckOut('')
     setPage(1)
+  }
+
+  if (!canRead) {
+    return <AccessDenied detail="Бронювання доступні співробітникам із правом перегляду бронювань." />
   }
 
   return (
@@ -132,9 +141,11 @@ export function BookingsPage() {
             >
               {exporting ? 'Експорт…' : 'Експортувати за фільтрами'}
             </Button>
-            <Button asChild>
-              <Link to="/admin/bookings/new">Нове бронювання</Link>
-            </Button>
+            {canCreate ? (
+              <Button asChild>
+                <Link to="/admin/bookings/new">Нове бронювання</Link>
+              </Button>
+            ) : null}
           </>
         }
       />

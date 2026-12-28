@@ -33,8 +33,8 @@ function contract<T>(value: T | null, message: string): T {
   return value
 }
 
-export async function getReviewSettings(): Promise<ParsedReviewSettings> {
-  const body = await apiRequest<unknown>('/api/admin/reviews/settings')
+export async function getReviewSettings(signal?: AbortSignal): Promise<ParsedReviewSettings> {
+  const body = await apiRequest<unknown>('/api/admin/reviews/settings', { signal })
   return parseReviewSettings(body)
 }
 
@@ -50,24 +50,24 @@ export async function updateReviewSettings(patch: ReviewSettingsPatch): Promise<
   return parsed
 }
 
-export async function getReviewAnalytics() {
-  return contract(parseReviewAnalytics(await apiRequest<unknown>('/api/admin/reviews/analytics')), 'Сервер повернув невідомий формат огляду відгуків.')
+export async function getReviewAnalytics(signal?: AbortSignal) {
+  return contract(parseReviewAnalytics(await apiRequest<unknown>('/api/admin/reviews/analytics', { signal })), 'Сервер повернув невідомий формат огляду відгуків.')
 }
 
-export async function getReviews(filters: ReviewListFilters) {
+export async function getReviews(filters: ReviewListFilters, signal?: AbortSignal) {
   return contract(
-    parseReviewList(await apiRequest<unknown>(`/api/admin/reviews?${reviewListSearch(filters)}`)),
+    parseReviewList(await apiRequest<unknown>(`/api/admin/reviews?${reviewListSearch(filters)}`, { signal })),
     'Сервер повернув невідомий формат списку відгуків.',
   )
 }
 
-export async function getReview(id: string) {
-  return contract(parseReviewDetail(await apiRequest<unknown>(`/api/admin/reviews/${id}`)), 'Сервер повернув невідомий формат відгуку.')
+export async function getReview(id: string, signal?: AbortSignal) {
+  return contract(parseReviewDetail(await apiRequest<unknown>(`/api/admin/reviews/${id}`, { signal })), 'Сервер повернув невідомий формат відгуку.')
 }
 
-export async function getGuestReviews(guestId: string) {
+export async function getGuestReviews(guestId: string, signal?: AbortSignal) {
   return contract(
-    parseGuestReviews(await apiRequest<unknown>(`/api/admin/reviews/guests/${guestId}`)),
+    parseGuestReviews(await apiRequest<unknown>(`/api/admin/reviews/guests/${guestId}`, { signal })),
     'Сервер повернув невідомий формат відгуків гостя.',
   )
 }
@@ -82,10 +82,10 @@ export async function replyToReview(id: string, text: string) {
   await apiRequest(`/api/admin/reviews/${id}/reply`, { method: 'POST', body: { text } })
 }
 
-export async function getReviewInvitations(filters: InvitationFilters = {}, enriched = false) {
+export async function getReviewInvitations(filters: InvitationFilters = {}, enriched = false, signal?: AbortSignal) {
   const query = invitationListSearch(filters, enriched)
   return contract(
-    parseInvitations(await apiRequest<unknown>(`/api/admin/review-invitations${query ? `?${query}` : ''}`)),
+    parseInvitations(await apiRequest<unknown>(`/api/admin/review-invitations${query ? `?${query}` : ''}`, { signal })),
     'Сервер повернув невідомий формат запрошень.',
   )
 }
@@ -148,10 +148,10 @@ export async function commitHistoricalRows(rows: HistoricalRow[]): Promise<Histo
   )
 }
 
-export async function getChoiceStatus() {
-  return contract(parseChoiceStatus(await apiRequest<unknown>('/api/admin/integrations/choice/status')), 'Сервер повернув невідомий стан Choice.')
+export async function getChoiceStatus(signal?: AbortSignal) {
+  return contract(parseChoiceStatus(await apiRequest<unknown>('/api/admin/integrations/choice/status', { signal })), 'Сервер повернув невідомий стан Choice.')
 }
 
-export async function getChoiceRuns() {
-  return contract(parseChoiceRuns(await apiRequest<unknown>('/api/admin/integrations/choice/runs')), 'Сервер повернув невідому історію синхронізації Choice.')
+export async function getChoiceRuns(signal?: AbortSignal) {
+  return contract(parseChoiceRuns(await apiRequest<unknown>('/api/admin/integrations/choice/runs', { signal })), 'Сервер повернув невідому історію синхронізації Choice.')
 }

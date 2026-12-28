@@ -1,19 +1,24 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createInquiryReservation, getInquiry, listInquiries, updateInquiryStatus } from '@/api/inquiries'
 import type { InquiryStatus } from '@/lib/inquiries'
+import { OPERATIONAL_STALE_TIME } from '@/lib/queryClient'
 
-export function useInquiries(query: { page: number; limit: number; status?: InquiryStatus }) {
+export function useInquiries(query: { page: number; limit: number; status?: InquiryStatus }, enabled = true) {
   return useQuery({
     queryKey: ['inquiries', query],
     queryFn: ({ signal }) => listInquiries(query, signal),
+    enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+    placeholderData: (previous) => previous,
   })
 }
 
-export function useInquiry(id: string) {
+export function useInquiry(id: string, enabled = true) {
   return useQuery({
     queryKey: ['inquiry', id],
     queryFn: ({ signal }) => getInquiry(id, signal),
-    enabled: id.length > 0,
+    enabled: enabled && id.length > 0,
+    staleTime: OPERATIONAL_STALE_TIME,
   })
 }
 

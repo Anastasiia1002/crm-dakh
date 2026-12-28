@@ -11,6 +11,7 @@ import {
   type ChessboardStayPeek,
 } from '@/components/calendar/ChessboardStayDialog'
 import { DateRangePicker } from '@/components/dates/DateRangePicker'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -42,6 +43,7 @@ import {
   INVENTORY_ACTIVE_FILTER_LABEL,
   type InventoryActiveFilter,
 } from '@/lib/inventory-status'
+import { hasPermission } from '@/lib/permissions'
 import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 import type { Accommodation, ChessboardAdminBar, RoomTypeKind } from '@/types'
 
@@ -64,6 +66,7 @@ export function CalendarPage() {
   const compact = !desktop
   const fixture = import.meta.env.DEV && searchParams.get('fixture') === 'mobile'
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'accommodations.read')
   const canWrite = showCalendarBlockButton(user)
   const nightIntent = emptyNightIntent(user)
   const [start, setStart] = useState(todayIso())
@@ -91,11 +94,13 @@ export function CalendarPage() {
     days: CALENDAR_WINDOW_DAYS,
     kind,
     inventoryFilter,
+    enabled: canRead,
   })
   const inventoryActive = activeFilterToQuery(inventoryFilter)
   const roomsQuery = useQuery({
     queryKey: ['admin-rooms-all', { active: inventoryActive }],
     queryFn: ({ signal }) => listAllRooms({ active: inventoryActive }, signal),
+    enabled: canRead,
     staleTime: CATALOG_STALE_TIME,
   })
   const rooms = roomsQuery.data ?? []
@@ -317,7 +322,7 @@ export function CalendarPage() {
           <button
             key={item.id}
             type="button"
-            className={`rounded-md border px-3 py-1.5 text-sm ${
+            className={`min-h-11 rounded-md border px-3 py-1.5 text-sm ${
               kind === item.id
                 ? 'border-foreground bg-primary text-primary-foreground'
                 : 'border-border bg-surface'
@@ -447,6 +452,10 @@ export function CalendarPage() {
       ) : null}
     </>
   )
+
+  if (!canRead) {
+    return <AccessDenied detail="Шахматка доступна співробітникам із правом перегляду розміщень." />
+  }
 
   return (
     <div className={cn('space-y-5', compact && 'space-y-3')}>

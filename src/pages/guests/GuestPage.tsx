@@ -4,6 +4,7 @@ import { GuestBookingHistory } from '@/components/guests/GuestBookingHistory'
 import { GuestReviewsSection } from '@/components/guests/GuestReviewsSection'
 import { GuestForm } from '@/components/guests/GuestForm'
 import { GuestStats } from '@/components/guests/GuestStats'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Button } from '@/components/ui/button'
 import { Pagination } from '@/components/ui/pagination'
 import { LoadingState } from '@/components/ui/states'
@@ -12,12 +13,14 @@ import { useGuestHistory, useGuestProfile, useSaveGuest } from '@/hooks/useGuest
 import { guestFailure, guestFailureMessage, guestPlaceLabel, guestSaveHint } from '@/lib/admin-guests'
 import { guestSourceSummary } from '@/lib/choice-identities'
 import { formatDateTime } from '@/lib/format'
+import { hasPermission } from '@/lib/permissions'
 import { canWriteGuests } from '@/lib/roles'
 
 const HISTORY_PAGE_SIZE = 20
 
 export function GuestPage() {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'guests.read')
   const canWrite = canWriteGuests(user)
   const { id = '' } = useParams()
   const [historyPage, setHistoryPage] = useState(1)
@@ -31,10 +34,14 @@ export function GuestPage() {
     setEditing(false)
   }
   const activeHistoryPage = id === historyGuestId ? historyPage : 1
-  const profile = useGuestProfile(id)
-  const history = useGuestHistory(id, { page: activeHistoryPage, limit: HISTORY_PAGE_SIZE }, profile.isSuccess)
+  const profile = useGuestProfile(id, { enabled: canRead })
+  const history = useGuestHistory(id, { page: activeHistoryPage, limit: HISTORY_PAGE_SIZE }, canRead && profile.isSuccess)
   const profileFailure = profile.isError ? guestFailure(profile.error) : null
   const historyFailure = history.isError ? guestFailure(history.error) : null
+
+  if (!canRead) {
+    return <AccessDenied detail="Картка клієнта доступна співробітникам із правом перегляду гостей." />
+  }
 
   if (profile.isLoading) return <LoadingState />
   if (profileFailure || !profile.data) {

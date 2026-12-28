@@ -66,12 +66,12 @@ export type EmailBranding = {
   approvedLogoFiles: string[]
 }
 
-export function listEmailTemplates() {
-  return apiRequest<{ templates: EmailTemplateSummary[] }>('/api/admin/email-templates')
+export function listEmailTemplates(signal?: AbortSignal) {
+  return apiRequest<{ templates: EmailTemplateSummary[] }>('/api/admin/email-templates', { signal })
 }
 
-export function getEmailTemplate(key: string, locale: EmailLocale) {
-  return apiRequest<EmailTemplateDetail>(`/api/admin/email-templates/${encodeURIComponent(key)}?locale=${locale}`)
+export function getEmailTemplate(key: string, locale: EmailLocale, signal?: AbortSignal) {
+  return apiRequest<EmailTemplateDetail>(`/api/admin/email-templates/${encodeURIComponent(key)}?locale=${locale}`, { signal })
 }
 
 export function updateEmailTemplate(key: string, locale: EmailLocale, content: EmailTemplateContent) {
@@ -102,8 +102,8 @@ export function sendTestEmail(key: string, locale: EmailLocale) {
   })
 }
 
-export function getEmailBranding() {
-  return apiRequest<EmailBranding>('/api/admin/email-branding')
+export function getEmailBranding(signal?: AbortSignal) {
+  return apiRequest<EmailBranding>('/api/admin/email-branding', { signal })
 }
 
 export function updateEmailBranding(patch: {

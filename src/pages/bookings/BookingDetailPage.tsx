@@ -8,6 +8,7 @@ import { BookingGuestPanel } from '@/components/bookings/BookingGuestPanel'
 import { BookingStaySummary } from '@/components/bookings/BookingStaySummary'
 import { BookingMeta, BookingWorkspaceSection } from '@/components/bookings/BookingWorkspaceSection'
 import { BookingStatusBadge } from '@/components/bookings/BookingStatusBadge'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -43,6 +44,7 @@ import { errorMessage } from '@/lib/errors'
 import { serviceDisplayName } from '@/lib/admin-services'
 import { formatDate, formatDateTime, formatGuests } from '@/lib/format'
 import { adminBookingSourceLabel } from '@/lib/labels'
+import { hasPermission } from '@/lib/permissions'
 import { canCancelBookings } from '@/lib/roles'
 import type { AdminBookingStatusAction } from '@/types'
 
@@ -50,8 +52,9 @@ export function BookingDetailPage() {
   const { id = '' } = useParams()
   const navigate = useNavigate()
   const { user } = useAuth()
-  const bookingQuery = useAdminBooking(id)
-  const servicesCatalog = useAdminServices()
+  const canRead = hasPermission(user, 'bookings.read')
+  const bookingQuery = useAdminBooking(id, { enabled: canRead })
+  const servicesCatalog = useAdminServices({ enabled: canRead })
   const statusMutation = useAdminBookingStatus(id)
   const [cancelOpen, setCancelOpen] = useState(false)
   const [reason, setReason] = useState('')
@@ -80,6 +83,10 @@ export function BookingDetailPage() {
   useEffect(() => {
     if (phase !== 'submitting' && blocker.state === 'blocked') blocker.proceed()
   }, [blocker, phase])
+
+  if (!canRead) {
+    return <AccessDenied detail="Картка бронювання доступна співробітникам із правом перегляду бронювань." />
+  }
 
   if (bookingQuery.isLoading && !bookingQuery.data) return <PageSkeleton label="Завантажуємо бронювання…" />
 

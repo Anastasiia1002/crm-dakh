@@ -2,10 +2,13 @@ import { useEffect, useMemo, useState } from 'react'
 import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { OperationsBoard } from '@/components/dashboard/OperationsBoard'
 import { Button } from '@/components/ui/button'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { PageHeader } from '@/components/ui/page-header'
 import { QueryErrorState } from '@/components/ui/page-status'
 import { useAdminDashboardSummary } from '@/hooks/useAdminDashboard'
+import { useAuth } from '@/hooks/useAuth'
 import { useHotelSettings } from '@/hooks/useHotel'
+import { hasPermission } from '@/lib/permissions'
 import { resolveDashboardView } from '@/lib/dashboard-state'
 import {
   BOOKINGS_OVERLAP_HINT,
@@ -22,7 +25,9 @@ import { formatCount, formatDate } from '@/lib/format'
 type Preset = 'month' | '7' | '30' | null
 
 export function DashboardPage() {
-  const hotel = useHotelSettings()
+  const { user } = useAuth()
+  const canRead = hasPermission(user, 'dashboard.read')
+  const hotel = useHotelSettings({ enabled: canRead })
   const timezone = hotel.data?.timezone?.trim() || HOTEL_TIME_ZONE
   const defaults = useMemo(() => defaultDashboardPeriod(new Date(), timezone), [timezone])
   const [from, setFrom] = useState(defaults.from)
@@ -51,7 +56,7 @@ export function DashboardPage() {
     const timer = window.setTimeout(() => setSummaryEnabled(true), 50)
     return () => window.clearTimeout(timer)
   }, [])
-  const summary = useAdminDashboardSummary(from, to, { enabled: period.ok && summaryEnabled })
+  const summary = useAdminDashboardSummary(from, to, { enabled: canRead && period.ok && summaryEnabled })
   const view = resolveDashboardView({
     summaryEndpoint: true,
     phase: !period.ok
@@ -75,6 +80,10 @@ export function DashboardPage() {
     setPreset(next)
     setFrom(start)
     setTo(end)
+  }
+
+  if (!canRead) {
+    return <AccessDenied detail="Огляд готелю доступний співробітникам із правом перегляду дашборда." />
   }
 
   return (

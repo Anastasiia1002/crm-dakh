@@ -1,8 +1,9 @@
 import { Link, useParams } from 'react-router-dom'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { PageHeader } from '@/components/ui/page-header'
-import { LoadingState } from '@/components/ui/states'
+import { PageSkeleton, QueryErrorState } from '@/components/ui/page-status'
 import { useAuth } from '@/hooks/useAuth'
 import { useCreateInquiryReservation, useInquiry, useUpdateInquiryStatus } from '@/hooks/useInquiries'
 import { errorMessage } from '@/lib/errors'
@@ -13,11 +14,16 @@ import { hasPermission } from '@/lib/permissions'
 export function InquiryDetailPage() {
   const { id = '' } = useParams()
   const { user } = useAuth()
-  const query = useInquiry(id)
+  const canRead = hasPermission(user, 'bookings.read')
+  const query = useInquiry(id, canRead)
   const update = useUpdateInquiryStatus(id)
   const reserve = useCreateInquiryReservation(id)
   const canUpdate = hasPermission(user, 'bookings.update')
   const inquiry = query.data
+
+  if (!canRead) {
+    return <AccessDenied detail="Запити доступні співробітникам із правом переглядати бронювання." />
+  }
 
   return (
     <div className="space-y-6">
@@ -30,8 +36,10 @@ export function InquiryDetailPage() {
           </Link>
         }
       />
-      {query.isLoading ? <LoadingState /> : null}
-      {query.isError ? <p className="text-sm text-destructive">{errorMessage(query.error)}</p> : null}
+      {query.isLoading ? <PageSkeleton label="Завантажуємо запит…" /> : null}
+      {query.isError ? (
+        <QueryErrorState error={query.error} title="Не вдалося завантажити запит." onRetry={() => void query.refetch()} />
+      ) : null}
       {inquiry ? (
         <div className="space-y-4 rounded-md border border-border bg-surface p-4">
           <div className="flex flex-wrap items-center gap-2">

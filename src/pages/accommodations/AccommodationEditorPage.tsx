@@ -14,6 +14,7 @@ import {
   type PendingPhoto,
 } from '@/components/accommodations/PendingAccommodationPhotos'
 import { UnitHistory } from '@/components/accommodations/UnitHistory'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Field } from '@/components/ui/field'
@@ -34,6 +35,7 @@ import {
   useUploadAdminRoomTypeImage,
 } from '@/hooks/useHotel'
 import { assignedAmenityKeys, amenityKeysForSave, sameAmenityKeys, syncAmenitySelection } from '@/lib/amenities'
+import { hasPermission } from '@/lib/permissions'
 import {
   accommodationErrorMessage,
   accommodationTypeSlug,
@@ -87,9 +89,10 @@ export function AccommodationEditorPage() {
   const navigate = useNavigate()
   const isNew = !id
   const requestedKind = parseKind(params.get('kind'))
-  const room = useAdminRoom(id)
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'accommodations.read')
   const canWrite = canManageAccommodations(user)
+  const room = useAdminRoom(id, { enabled: canRead })
   const amenityCatalog = useAdminAmenities()
   const create = useCreateAdminRoom()
   const createType = useCreateAdminRoomType()
@@ -198,6 +201,13 @@ export function AccommodationEditorPage() {
     window.addEventListener('beforeunload', onLeave)
     return () => window.removeEventListener('beforeunload', onLeave)
   }, [dirty])
+
+  if (!canRead) {
+    return <AccessDenied detail="Картка розміщення доступна співробітникам із правом перегляду номерів і будиночків." />
+  }
+  if (isNew && !canWrite) {
+    return <AccessDenied detail="Створення розміщення потребує права змінювати номери та будиночки." />
+  }
 
   if (!isNew && room.isLoading) return <LoadingState />
   if (!isNew && (room.isError || !item)) {

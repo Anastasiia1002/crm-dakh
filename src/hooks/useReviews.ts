@@ -21,6 +21,7 @@ import {
   reviewListQueryKey,
 } from '@/api/reviews'
 import { errorMessage } from '@/lib/errors'
+import { OPERATIONAL_STALE_TIME } from '@/lib/queryClient'
 import type { InvitationFilters, ReviewListFilters } from '@/lib/reviews'
 
 function notify(error: unknown) {
@@ -28,47 +29,77 @@ function notify(error: unknown) {
 }
 
 export function useReviewAnalytics(enabled = true) {
-  return useQuery({ queryKey: reviewAnalyticsQueryKey, queryFn: getReviewAnalytics, enabled })
+  return useQuery({
+    queryKey: reviewAnalyticsQueryKey,
+    queryFn: ({ signal }) => getReviewAnalytics(signal),
+    enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+  })
 }
 
 export function useReviewCatalogTotal(enabled = true) {
   return useQuery({
     queryKey: [...reviewListQueryKey, 'total'],
-    queryFn: () => getReviews({ page: 1, pageSize: 1 }),
+    queryFn: ({ signal }) => getReviews({ page: 1, pageSize: 1 }, signal),
     enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
   })
 }
 
 export function useReviewList(filters: ReviewListFilters, enabled = true) {
-  return useQuery({ queryKey: [...reviewListQueryKey, filters], queryFn: () => getReviews(filters), enabled })
+  return useQuery({
+    queryKey: [...reviewListQueryKey, filters],
+    queryFn: ({ signal }) => getReviews(filters, signal),
+    enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+    placeholderData: (previous) => previous,
+  })
 }
 
 export function useReviewDetail(id: string, enabled = true) {
-  return useQuery({ queryKey: ['reviews', 'detail', id], queryFn: () => getReview(id), enabled: Boolean(id) && enabled })
+  return useQuery({
+    queryKey: ['reviews', 'detail', id],
+    queryFn: ({ signal }) => getReview(id, signal),
+    enabled: Boolean(id) && enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+  })
 }
 
 export function useGuestReviews(guestId: string, enabled = true) {
   return useQuery({
     queryKey: [...reviewGuestQueryKey, guestId],
-    queryFn: () => getGuestReviews(guestId),
+    queryFn: ({ signal }) => getGuestReviews(guestId, signal),
     enabled: Boolean(guestId) && enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
   })
 }
 
 export function useReviewInvitations(filters: InvitationFilters, enriched: boolean, enabled = true) {
   return useQuery({
     queryKey: [...reviewInvitationsQueryKey, enriched ? 'enriched' : 'legacy', filters],
-    queryFn: () => getReviewInvitations(filters, enriched),
+    queryFn: ({ signal }) => getReviewInvitations(filters, enriched, signal),
     enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+    placeholderData: (previous) => previous,
   })
 }
 
 export function useChoiceStatus(enabled = true) {
-  return useQuery({ queryKey: ['choice-status'], queryFn: getChoiceStatus, enabled })
+  return useQuery({
+    queryKey: ['choice-status'],
+    queryFn: ({ signal }) => getChoiceStatus(signal),
+    enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+  })
 }
 
 export function useChoiceRuns(enabled = true) {
-  return useQuery({ queryKey: ['choice-runs'], queryFn: getChoiceRuns, enabled })
+  return useQuery({
+    queryKey: ['choice-runs'],
+    queryFn: ({ signal }) => getChoiceRuns(signal),
+    enabled,
+    staleTime: OPERATIONAL_STALE_TIME,
+  })
 }
 
 function useRefreshReviews() {

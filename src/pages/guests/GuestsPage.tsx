@@ -6,6 +6,7 @@ import { GuestFormDialog } from '@/components/guests/GuestFormDialog'
 import { GuestImportDialog } from '@/components/guests/GuestImportDialog'
 import { GuestTable } from '@/components/guests/GuestTable'
 import { IdentityReviewPanel } from '@/components/guests/IdentityReviewPanel'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { Button } from '@/components/ui/button'
 import { PageHeader } from '@/components/ui/page-header'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
@@ -44,6 +45,7 @@ export function GuestsPage() {
   const canWrite = canWriteGuests(user)
   const canExport = canExportGuests(user)
   const canImport = canImportGuests(user)
+  const canRead = hasPermission(user, 'guests.read')
   const canReviewIdentities = hasPermission(user, 'reviews.read')
   const [params, setParams] = useSearchParams()
   const [createOpen, setCreateOpen] = useState(false)
@@ -77,11 +79,11 @@ export function GuestsPage() {
     return next
   }, [page, search, lastVisitFilter, visitCountMin, visitCountMax, registeredFrom, registeredTo, sort, order, source])
 
-  const guests = useGuestList(query)
+  const guests = useGuestList(query, { enabled: canRead })
   const showHeadline = guestDirectoryIsUnfiltered(query)
   const withoutVisitsQuery = useGuestList(
     { page: 1, limit: 1, lastVisit: 'never' },
-    { enabled: showHeadline },
+    { enabled: canRead && showHeadline },
   )
   const failure = guests.isError ? guestFailure(guests.error) : null
   const headline =
@@ -100,6 +102,10 @@ export function GuestsPage() {
     }
     if (!('page' in next)) copy.delete('page')
     setParams(copy, { replace: true })
+  }
+
+  if (!canRead) {
+    return <AccessDenied detail="Клієнти доступні співробітникам із правом перегляду гостей." />
   }
 
   return (

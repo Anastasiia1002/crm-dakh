@@ -50,6 +50,10 @@ assert(
   documentCache?.headers.some((header) => header.key === 'Cache-Control' && header.value.includes('no-store')),
   'the HTML shell is not stored',
 )
+assert(
+  documentCache?.headers.some((header) => header.key === 'X-Robots-Tag' && header.value.includes('noindex')),
+  'CRM documents stay non-indexable',
+)
 
 const viteConfig = readFileSync(new URL('../../vite.config.ts', import.meta.url), 'utf8')
 assert(viteConfig.includes("process.env.GITHUB_PAGES === 'true'"), 'GitHub Pages build is explicit')

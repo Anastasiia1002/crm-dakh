@@ -1,6 +1,4 @@
 import { apiRequest } from '@/lib/api-client'
-import { delay } from '@/mocks/delay'
-import * as db from '@/mocks/db'
 import { mapBackendRole, mapFrontendRole, type BackendAdminRole } from '@/lib/roles'
 import type {
   AdminInvitation,
@@ -37,11 +35,7 @@ type BackendAdminUserPage = {
   }
 }
 
-function clone<T>(value: T): T {
-  return structuredClone(value)
-}
-
-export async function listAdminUsers(query: AdminUserListQuery = {}): Promise<AdminUserPage> {
+export async function listAdminUsers(query: AdminUserListQuery = {}, signal?: AbortSignal): Promise<AdminUserPage> {
   const params = new URLSearchParams()
   if (query.page !== undefined) params.set('page', String(query.page))
   if (query.limit !== undefined) params.set('limit', String(query.limit))
@@ -49,7 +43,7 @@ export async function listAdminUsers(query: AdminUserListQuery = {}): Promise<Ad
   if (query.role) params.set('role', mapFrontendRole(query.role))
   if (query.active !== undefined) params.set('active', String(query.active))
   const suffix = params.toString() ? `?${params}` : ''
-  const page = await apiRequest<BackendAdminUserPage>(`/api/admin/users${suffix}`)
+  const page = await apiRequest<BackendAdminUserPage>(`/api/admin/users${suffix}`, { signal })
   return {
     items: page.items.map(toAdminUser),
     pagination: page.pagination,
@@ -168,12 +162,6 @@ export async function revokeAdminSessions(id: string) {
   return apiRequest<{ ok: true }>(`/api/admin/users/${id}/revoke-sessions`, {
     method: 'POST',
   })
-}
-
-/** Mock audit log for the Users page journal until an audit API exists. */
-export async function getAudit() {
-  await delay()
-  return clone(db.audit)
 }
 
 function toInvitation(invite: BackendInvitation): AdminInvitation {

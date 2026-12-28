@@ -23,11 +23,13 @@ export function useAdminCalendarBoard(input: {
   kind: RoomTypeKind | 'all'
   /** Default operational view is active-only. */
   inventoryFilter?: InventoryActiveFilter
+  enabled?: boolean
 }) {
   const days = Math.min(Math.max(input.days ?? CALENDAR_WINDOW_DAYS, 1), CALENDAR_MAX_WINDOW_DAYS)
   const to = calendarWindowEnd(input.from, days)
   const inventoryFilter = input.inventoryFilter ?? 'active'
   const active = activeFilterToQuery(inventoryFilter)
+  const enabled = input.enabled ?? true
   const query: AdminCalendarQuery = {
     from: input.from,
     to,
@@ -38,6 +40,7 @@ export function useAdminCalendarBoard(input: {
   const calendarQuery = useQuery({
     queryKey: ['admin-calendar', query],
     queryFn: ({ signal }) => getAdminCalendar(query, signal),
+    enabled,
     staleTime: OPERATIONAL_STALE_TIME,
     placeholderData: (previous) => previous,
   })
@@ -46,6 +49,7 @@ export function useAdminCalendarBoard(input: {
   const pickerTypesQuery = useQuery({
     queryKey: ['admin-room-types-all', { active }],
     queryFn: ({ signal }) => listAllRoomTypes({ active }, signal),
+    enabled,
     staleTime: CATALOG_STALE_TIME,
   })
 
@@ -53,6 +57,7 @@ export function useAdminCalendarBoard(input: {
   const bookingsQuery = useQuery({
     queryKey: ['admin-calendar-bookings', { from: query.from, to: query.to }],
     queryFn: ({ signal }) => listAllOverlappingBookings(query.from, query.to, signal),
+    enabled,
     placeholderData: (previous) => previous,
     staleTime: OPERATIONAL_STALE_TIME,
   })

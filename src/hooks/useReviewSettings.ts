@@ -7,12 +7,14 @@ import {
   type ParsedReviewSettings,
   type ReviewSettingsPatch,
 } from '@/lib/review-settings'
+import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 
 export function useReviewSettings(enabled: boolean) {
   return useQuery({
     queryKey: reviewSettingsQueryKey,
-    queryFn: getReviewSettings,
+    queryFn: ({ signal }) => getReviewSettings(signal),
     enabled,
+    staleTime: CATALOG_STALE_TIME,
   })
 }
 

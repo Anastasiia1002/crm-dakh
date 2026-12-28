@@ -10,6 +10,7 @@ import { ScrollableFormDialog, formDialogSelectContentClass } from '@/components
 import { Dialog } from '@/components/ui/dialog'
 import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { AccessDenied } from '@/components/ui/access-denied'
 import { QueryErrorState } from '@/components/ui/page-status'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { PageHeader } from '@/components/ui/page-header'
@@ -20,6 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { MobileCard, MobileCardBadges, MobileCardDetail, MobileCardDetails, MobileCardHeader, MobileList } from '@/components/ui/mobile-list'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
+import { hasPermission } from '@/lib/permissions'
 import {
   useCreateAdminService,
   useManagedAdminServices,
@@ -116,8 +118,9 @@ type FormValues = z.infer<typeof schema>
 
 export function ServicesPage() {
   const { user } = useAuth()
+  const canRead = hasPermission(user, 'services.read')
   const canWrite = canManageAdminServices(user)
-  const catalog = useManagedAdminServices()
+  const catalog = useManagedAdminServices({ enabled: canRead })
   const update = useUpdateAdminService()
   const [editing, setEditing] = useState<AdminManagedService | 'new' | null>(null)
   const [pendingDeactivate, setPendingDeactivate] = useState<AdminManagedService | null>(null)
@@ -125,6 +128,10 @@ export function ServicesPage() {
   const [status, setStatus] = useState<ServiceStatusFilter>('all')
   const items = catalog.data ?? []
   const visible = useMemo(() => filterManagedServices(items, { query, status }), [items, query, status])
+
+  if (!canRead) {
+    return <AccessDenied detail="Послуги доступні співробітникам із правом перегляду каталогу." />
+  }
 
   return (
     <div className="space-y-4">

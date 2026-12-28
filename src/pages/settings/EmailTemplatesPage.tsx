@@ -29,6 +29,7 @@ import { useAuth } from '@/hooks/useAuth'
 import { isSupportedEmailTemplateKey } from '@/lib/email-template-registry'
 import { errorMessage } from '@/lib/errors'
 import { hasPermission } from '@/lib/permissions'
+import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 
 type Draft = EmailTemplateContent
 type FocusedField = 'subject' | 'heading' | 'body' | 'signature'
@@ -59,7 +60,12 @@ export function EmailTemplatesPanel({ embedded = false }: { embedded?: boolean }
   const { user } = useAuth()
   const canRead = hasPermission(user, 'settings.read')
   const canEdit = hasPermission(user, 'settings.update')
-  const list = useQuery({ queryKey: ['email-templates'], queryFn: listEmailTemplates, enabled: canRead })
+  const list = useQuery({
+    queryKey: ['email-templates'],
+    queryFn: ({ signal }) => listEmailTemplates(signal),
+    enabled: canRead,
+    staleTime: CATALOG_STALE_TIME,
+  })
   const [audience, setAudience] = useState<EmailAudience | 'branding'>('guest')
   const templates = (list.data?.templates ?? []).filter(
     (item) => isSupportedEmailTemplateKey(item.key) && (audience === 'branding' ? false : item.audience === audience),
@@ -217,7 +223,8 @@ function TemplateEditor({
   const queryClient = useQueryClient()
   const detail = useQuery({
     queryKey: ['email-template', templateKey, locale],
-    queryFn: () => getEmailTemplate(templateKey, locale),
+    queryFn: ({ signal }) => getEmailTemplate(templateKey, locale, signal),
+    staleTime: CATALOG_STALE_TIME,
   })
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [baseline, setBaseline] = useState<Draft>(emptyDraft)
@@ -521,7 +528,11 @@ function contentOf(detail: EmailTemplateDetail): Draft {
 
 function BrandingPanel({ canEdit, onDirtyChange }: { canEdit: boolean; onDirtyChange: (dirty: boolean) => void }) {
   const queryClient = useQueryClient()
-  const branding = useQuery({ queryKey: ['email-branding'], queryFn: getEmailBranding })
+  const branding = useQuery({
+    queryKey: ['email-branding'],
+    queryFn: ({ signal }) => getEmailBranding(signal),
+    staleTime: CATALOG_STALE_TIME,
+  })
   const [draft, setDraft] = useState<EmailBranding | null>(null)
   const [baseline, setBaseline] = useState('')
   const [busy, setBusy] = useState(false)
