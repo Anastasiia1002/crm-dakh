@@ -164,49 +164,55 @@ export async function listAllOverlappingBookings(
   signal?: AbortSignal,
 ): Promise<AdminBookingListItem[]> {
   const byId = new Map<string, AdminBookingListItem>()
-  let page = 1
   let totalPages = 0
   let total = 0
 
-  while (true) {
-    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
+  if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
 
-    const result = await listAdminBookings(
-      {
-        page,
-        limit: PAGE_LIMIT,
-        checkIn: windowStart,
-        checkOut: windowEnd,
-      },
-      signal,
+  const first = await listAdminBookings(
+    {
+      page: 1,
+      limit: PAGE_LIMIT,
+      checkIn: windowStart,
+      checkOut: windowEnd,
+    },
+    signal,
+  )
+
+  total = first.pagination.total
+  totalPages = first.pagination.totalPages
+
+  if (totalPages > MAX_BOOKING_PAGES) {
+    throw new ApiError(
+      `У вибраному періоді занадто багато бронювань (${total}). Звузьте вікно календаря.`,
+      0,
+      'BOOKINGS_WINDOW_TOO_LARGE',
+      [`pages=${totalPages}`, `maxPages=${MAX_BOOKING_PAGES}`],
     )
+  }
 
-    total = result.pagination.total
-    totalPages = result.pagination.totalPages
+  for (const item of first.items) {
+    byId.set(item.id, item)
+  }
 
-    if (totalPages > MAX_BOOKING_PAGES) {
-      throw new ApiError(
-        `У вибраному періоді занадто багато бронювань (${total}). Звузьте вікно календаря.`,
-        0,
-        'BOOKINGS_WINDOW_TOO_LARGE',
-        [`pages=${totalPages}`, `maxPages=${MAX_BOOKING_PAGES}`],
-      )
-    }
-
-    for (const item of result.items) {
-      byId.set(item.id, item)
-    }
-
-    if (totalPages === 0 || result.items.length === 0) break
-    if (page >= totalPages) break
-
-    page += 1
-    if (page > MAX_BOOKING_PAGES) {
-      throw new ApiError(
-        'Завантаження бронювань перевищило безпечний ліміт сторінок. Звузьте вікно календаря.',
-        0,
-        'BOOKINGS_WINDOW_TOO_LARGE',
-      )
+  if (totalPages > 1 && first.items.length > 0) {
+    const rest = await Promise.all(
+      Array.from({ length: totalPages - 1 }, (_, index) =>
+        listAdminBookings(
+          {
+            page: index + 2,
+            limit: PAGE_LIMIT,
+            checkIn: windowStart,
+            checkOut: windowEnd,
+          },
+          signal,
+        ),
+      ),
+    )
+    for (const result of rest) {
+      for (const item of result.items) {
+        byId.set(item.id, item)
+      }
     }
   }
 

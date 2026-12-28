@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
 import { listAllRoomTypes } from '@/api/accommodations'
 import { listAllOverlappingBookings } from '@/api/admin-bookings'
 import { getAdminCalendar } from '@/api/availability'
@@ -62,20 +63,28 @@ export function useAdminCalendarBoard(input: {
     staleTime: OPERATIONAL_STALE_TIME,
   })
 
-  const roomTypeMeta = (pickerTypesQuery.data ?? []).map((type) => ({
-    id: type.id,
-    kind: type.kind,
-    name: type.name,
-  }))
+  const roomTypeMeta = useMemo(
+    () =>
+      (pickerTypesQuery.data ?? []).map((type) => ({
+        id: type.id,
+        kind: type.kind,
+        name: type.name,
+      })),
+    [pickerTypesQuery.data],
+  )
 
-  const model = calendarQuery.data
-    ? buildChessboardModel({
-        calendar: calendarQuery.data,
-        roomTypeMeta,
-        bookings: bookingsQuery.data ?? [],
-        kindFilter: input.kind,
-      })
-    : undefined
+  const model = useMemo(
+    () =>
+      calendarQuery.data
+        ? buildChessboardModel({
+            calendar: calendarQuery.data,
+            roomTypeMeta,
+            bookings: bookingsQuery.data ?? [],
+            kindFilter: input.kind,
+          })
+        : undefined,
+    [bookingsQuery.data, calendarQuery.data, input.kind, roomTypeMeta],
+  )
 
   const enrichmentFailed = Boolean(calendarQuery.data && bookingsQuery.isError)
   const enrichmentIncomplete = Boolean(

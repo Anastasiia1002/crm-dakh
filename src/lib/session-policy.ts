@@ -58,11 +58,19 @@ export function rememberReturnPath(path: string, storage?: Pick<Storage, 'setIte
   }
 }
 
+export function peekReturnPath(storage?: Pick<Storage, 'getItem'> | null): string {
+  try {
+    return sanitizeReturnPath(storage?.getItem(AUTH_RETURN_STORAGE_KEY) ?? null)
+  } catch {
+    return '/admin'
+  }
+}
+
 export function consumeReturnPath(storage?: Pick<Storage, 'getItem' | 'removeItem'> | null): string {
   try {
-    const value = storage?.getItem(AUTH_RETURN_STORAGE_KEY) ?? null
+    const value = peekReturnPath(storage)
     storage?.removeItem(AUTH_RETURN_STORAGE_KEY)
-    return sanitizeReturnPath(value)
+    return value
   } catch {
     return '/admin'
   }

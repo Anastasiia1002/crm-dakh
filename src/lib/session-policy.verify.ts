@@ -5,6 +5,7 @@
 import { ApiError } from './api-error'
 import {
   consumeReturnPath,
+  peekReturnPath,
   isForbiddenError,
   isInvalidSessionError,
   isRecoverableConnectionError,
@@ -55,6 +56,8 @@ function main() {
   const store = storage()
   rememberReturnPath('/admin/bookings/new', store)
   assert(store.getItem(AUTH_RETURN_STORAGE_KEY) === '/admin/bookings/new', 'return stored')
+  assert(peekReturnPath(store) === '/admin/bookings/new', 'return can be read before login finishes')
+  assert(store.getItem(AUTH_RETURN_STORAGE_KEY) === '/admin/bookings/new', 'peek keeps the stored return path')
   assert(consumeReturnPath(store) === '/admin/bookings/new', 'return consumed')
   assert(store.getItem(AUTH_RETURN_STORAGE_KEY) === null, 'return cleared')
   console.log('PASS: safe return path')

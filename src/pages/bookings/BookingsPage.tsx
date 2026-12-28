@@ -183,7 +183,7 @@ export function BookingsPage() {
               setPage(1)
             }}
           >
-            <SelectTrigger className="w-52">
+            <SelectTrigger className="w-52" aria-label="Статус бронювання">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -205,7 +205,7 @@ export function BookingsPage() {
               setPage(1)
             }}
           >
-            <SelectTrigger className="w-52">
+            <SelectTrigger className="w-52" aria-label="Номер або будиночок">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -229,7 +229,7 @@ export function BookingsPage() {
               setPage(1)
             }}
           >
-            <SelectTrigger className="w-44">
+            <SelectTrigger className="w-44" aria-label="Джерело бронювання">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query'
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { listAllRooms, listRoomBlocks } from '@/api/accommodations'
 import { BlockDatesDialog } from '@/components/accommodations/BlockDatesDialog'
@@ -68,7 +68,10 @@ export function CalendarPage() {
   const { user } = useAuth()
   const canRead = hasPermission(user, 'accommodations.read')
   const canWrite = showCalendarBlockButton(user)
+  const canCreateBooking = hasPermission(user, 'bookings.create')
   const nightIntent = emptyNightIntent(user)
+  const compactControlsRef = useRef<HTMLDivElement>(null)
+  const [compactControlsHeight, setCompactControlsHeight] = useState(0)
   const [start, setStart] = useState(todayIso())
   const [kind, setKind] = useState<RoomTypeKind | 'all'>('all')
   const [inventoryFilter, setInventoryFilter] = useState<InventoryActiveFilter>('active')
@@ -141,6 +144,20 @@ export function CalendarPage() {
     setSelectionNote(null)
   }, [start, kind, inventoryFilter])
 
+  useLayoutEffect(() => {
+    if (!compact) {
+      setCompactControlsHeight(0)
+      return
+    }
+    const node = compactControlsRef.current
+    if (!node) return
+    const sync = () => setCompactControlsHeight(node.offsetHeight)
+    sync()
+    const observer = new ResizeObserver(sync)
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [compact, filtersOpen, legendOpen, rangePicking, selection])
+
   const rangeDates = fixtureBoard?.model.dates ?? board.model?.dates
   const rangeLabel =
     rangeDates && rangeDates.length > 0
@@ -199,17 +216,21 @@ export function CalendarPage() {
     setBlocking(true)
   }
 
-  function createBooking(range: NightSelection) {
-    const query = bookingQueryFromSelection(range)
-    const params = new URLSearchParams({
-      roomId: query.roomId,
-      checkIn: query.checkIn,
-      checkOut: query.checkOut,
-    })
-    navigate(`/admin/bookings/new?${params.toString()}`)
-  }
+  const createBooking = useCallback(
+    (range: NightSelection) => {
+      if (!canCreateBooking) return
+      const query = bookingQueryFromSelection(range)
+      const params = new URLSearchParams({
+        roomId: query.roomId,
+        checkIn: query.checkIn,
+        checkOut: query.checkOut,
+      })
+      navigate(`/admin/bookings/new?${params.toString()}`)
+    },
+    [canCreateBooking, navigate],
+  )
 
-  function selectEmptyNight(roomId: string, date: string) {
+  const selectEmptyNight = useCallback((roomId: string, date: string) => {
     if (compact && canWrite && !rangePicking) return
     if (nightIntent === 'book') {
       createBooking({ roomId, startDate: date, endDate: addCalendarDays(date, 1) })
@@ -223,9 +244,9 @@ export function CalendarPage() {
     })
     setSelection(next.selection)
     setSelectionNote(next.crossedOccupied ? 'Не можна включити зайняті або заблоковані ночі.' : null)
-  }
+  }, [board.model, canWrite, compact, createBooking, fixtureBoard, nightIntent, rangePicking, rooms, selection])
 
-  function openStay(bookingId: string) {
+  const openStay = useCallback((bookingId: string) => {
     if (!compact) {
       navigate(`/admin/bookings/${bookingId}`)
       return
@@ -239,7 +260,7 @@ export function CalendarPage() {
       endDate: bar?.endDate ?? '',
       metadataMissing: bar?.metadataMissing,
     })
-  }
+  }, [board.model, compact, fixtureBoard?.model, navigate, rooms])
 
   const dialogRooms = useMemo(() => {
     const list = [...rooms]
@@ -272,7 +293,7 @@ export function CalendarPage() {
     return names
   }, [board.model])
 
-  function openBlockDetails(bar: ChessboardAdminBar) {
+  const openBlockDetails = useCallback((bar: ChessboardAdminBar) => {
     if (!bar.blockId) return
     const row = roomRow(bar.roomId)
     setInspecting({
@@ -281,7 +302,7 @@ export function CalendarPage() {
       number: row?.number ?? '',
       typeName: row?.roomTypeName ?? null,
     })
-  }
+  }, [board.model, fixtureBoard])
 
   const periodControls = (
     <div className="flex flex-wrap items-center gap-2">
@@ -322,6 +343,7 @@ export function CalendarPage() {
           <button
             key={item.id}
             type="button"
+            aria-pressed={kind === item.id}
             className={`min-h-11 rounded-md border px-3 py-1.5 text-sm ${
               kind === item.id
                 ? 'border-foreground bg-primary text-primary-foreground'
@@ -383,9 +405,11 @@ export function CalendarPage() {
           {selectionNote ? <p className="text-xs text-muted-foreground">{selectionNote}</p> : null}
         </div>
         <div className="flex flex-wrap gap-2">
-          <Button size="sm" variant="outline" onClick={() => createBooking(selection)}>
-            Створити бронювання
-          </Button>
+          {canCreateBooking ? (
+            <Button size="sm" variant="outline" onClick={() => createBooking(selection)}>
+              Створити бронювання
+            </Button>
+          ) : null}
           <Button size="sm" onClick={openBlockDialog}>
             Заблокувати дати
           </Button>
@@ -458,7 +482,10 @@ export function CalendarPage() {
   }
 
   return (
-    <div className={cn('space-y-5', compact && 'space-y-3')}>
+    <div
+      className={cn('space-y-5', compact && 'space-y-3')}
+      style={compact ? { ['--calendar-compact-controls-height' as string]: `${compactControlsHeight}px` } : undefined}
+    >
       <PageHeader
         title="Шахматка"
         description="Одиниці зліва, дати зверху. Заброньовані ночі відкривають картку, вільні — створення або блокування."
@@ -466,7 +493,10 @@ export function CalendarPage() {
 
       {compact ? (
         <>
-          <div className="sticky top-[var(--admin-header-offset)] z-[21] -mx-4 space-y-2 bg-background px-1">
+          <div
+            ref={compactControlsRef}
+            className="sticky top-[var(--admin-header-offset)] z-[21] -mx-4 space-y-2 bg-background px-1"
+          >
             <div className="rounded-md border border-border bg-surface p-2">
               {periodControls}
               <div className="mt-2 grid gap-2">

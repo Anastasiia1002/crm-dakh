@@ -7,7 +7,7 @@ import { LoginPage } from '@/pages/auth/LoginPage'
 import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { RouteErrorPage } from '@/components/RouteErrorPage'
 import { AuthRestoreState, PageSkeleton } from '@/components/ui/page-status'
-import { SLOW_AUTH_MS } from '@/lib/session-policy'
+import { consumeReturnPath, rememberReturnPath, SLOW_AUTH_MS } from '@/lib/session-policy'
 
 const AdminLayout = lazy(async () => ({ default: (await import('@/layouts/AdminLayout')).AdminLayout }))
 const DashboardPage = lazy(async () => ({ default: (await import('@/pages/dashboard/DashboardPage')).DashboardPage }))
@@ -54,13 +54,21 @@ function RequireAuth() {
     return () => window.clearTimeout(timer)
   }, [isLoading])
 
+  useEffect(() => {
+    if (user) consumeReturnPath(window.sessionStorage)
+  }, [user])
+
   if (canRetryRestore) {
     return <AuthRestoreState error={restoreError} onRetry={retryRestore} />
   }
   if (isLoading) {
     return <AuthRestoreState slow={slow} />
   }
-  if (!user) return <Navigate to="/login" replace state={{ from: location.pathname }} />
+  if (!user) {
+    const from = `${location.pathname}${location.search}`
+    rememberReturnPath(from, window.sessionStorage)
+    return <Navigate to="/login" replace state={{ from }} />
+  }
   return (
     <Suspense fallback={<PageSkeleton />}>
       <AdminLayout />

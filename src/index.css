@@ -7,6 +7,7 @@
 
 :root {
   --admin-header-offset: calc(3.5rem + env(safe-area-inset-top, 0px));
+  --calendar-compact-controls-height: 0px;
   --background: #f4f0e6;
   --foreground: #2a1f1a;
   --surface: #fffcf7;

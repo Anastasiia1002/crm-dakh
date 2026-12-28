@@ -45,6 +45,19 @@ assert(!main.includes('serviceWorker'), 'no service worker caches private CRM da
 const auth = source('../hooks/useAuth.tsx')
 assert(auth.includes('queryClient.clear()'), 'logout clears private query data')
 assert(auth.includes('useMemo<AuthContextValue>'), 'auth context is memoized')
+assert(auth.includes('staleTime: 30_000'), 'session stays briefly fresh instead of refetching on every focus tick')
+
+const login = source('../pages/auth/LoginPage.tsx')
+const router = source('../router/index.tsx')
+assert(router.includes('rememberReturnPath'), 'soft login redirects remember the deep link')
+assert(login.includes('peekReturnPath'), 'login restores the remembered deep link')
+assert(login.includes('htmlFor="login-email"'), 'login email field is labelled')
+
+const chessboard = source('../components/calendar/Chessboard.tsx')
+assert(chessboard.includes('--calendar-compact-controls-height'), 'compact chessboard dates stick below the filter bar')
+assert(source('../pages/calendar/CalendarPage.tsx').includes('aria-pressed={kind === item.id}'), 'calendar kind filters expose pressed state')
+assert(source('../pages/guests/GuestPage.tsx').includes("hasPermission(user, 'bookings.create')"), 'guest booking CTA follows create permission')
+assert(source('../pages/guests/GuestsPage.tsx').includes('searchDraft'), 'guest search waits before writing the query string')
 
 assert(!shouldRetryQuery(0, new ApiError('x', 429, 'RATE_LIMIT')), '429 is not retried')
 assert(

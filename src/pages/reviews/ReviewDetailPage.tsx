@@ -108,7 +108,10 @@ function ReviewBody({ review, canModerate, allowSubmit }: { review: ReviewDetail
               reply.mutate(next)
             }}
           >
-            <Textarea value={text} maxLength={4000} onChange={(event) => setText(event.target.value)} />
+            <label className="block space-y-1.5">
+              <span className="text-sm font-medium">Відповідь гостю</span>
+              <Textarea value={text} maxLength={4000} onChange={(event) => setText(event.target.value)} />
+            </label>
             <Button type="submit" disabled={!allowSubmit || reply.isPending || text.trim().length < 1} loading={reply.isPending}>
               {review.replyText ? 'Оновити відповідь' : 'Додати відповідь'}
             </Button>
@@ -120,7 +123,10 @@ function ReviewBody({ review, canModerate, allowSubmit }: { review: ReviewDetail
       {canModerate ? (
         <section className="space-y-3">
           <h2 className="font-serif text-xl">Модерація</h2>
-          <Textarea value={note} maxLength={1000} placeholder="Внутрішня примітка, за бажанням" onChange={(event) => setNote(event.target.value)} />
+          <label className="block space-y-1.5">
+            <span className="text-sm font-medium">Внутрішня примітка</span>
+            <Textarea value={note} maxLength={1000} placeholder="Внутрішня примітка, за бажанням" onChange={(event) => setNote(event.target.value)} />
+          </label>
           <div className="flex flex-col gap-2 sm:flex-row">
             {ACTIONS.map((item) => (
               <Button key={item.status} type="button" variant={item.status === 'REJECTED' ? 'destructive' : 'outline'} onClick={() => setAction(item)}>
