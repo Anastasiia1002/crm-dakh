@@ -19,11 +19,13 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { QueryErrorState } from '@/components/ui/page-status'
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useAuth } from '@/hooks/useAuth'
 import { useOperationsBoard } from '@/hooks/useOperationsBoard'
 import { adminBookingRef } from '@/lib/admin-booking-view'
 import { addCalendarDays, hotelUpdatedAtLabel, todayIso } from '@/lib/dates'
 import { formatCount, formatDate } from '@/lib/format'
 import { occupancyPercentLabel } from '@/lib/dashboard-summary'
+import { hasPermission } from '@/lib/permissions'
 import { ApiError } from '@/lib/api-error'
 import {
   attentionBookings,
@@ -62,6 +64,8 @@ export function OperationsBoard({
   onDate: (date: string) => void
 }) {
   const navigate = useNavigate()
+  const { user } = useAuth()
+  const canCreateBooking = hasPermission(user, 'bookings.create')
   const board = useOperationsBoard(date)
   const [tab, setTab] = useState<OperationTab>('inHouse')
   const [search, setSearch] = useState('')
@@ -172,9 +176,11 @@ export function OperationsBoard({
           >
             Оновити
           </Button>
-          <Button type="button" asChild>
-            <Link to="/admin/bookings/new">Нове бронювання</Link>
-          </Button>
+          {canCreateBooking ? (
+            <Button type="button" asChild>
+              <Link to="/admin/bookings/new">Нове бронювання</Link>
+            </Button>
+          ) : null}
         </div>
       </div>
 
@@ -359,7 +365,7 @@ export function OperationsBoard({
       </section>
 
       <nav className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
-        <QuickLink to="/admin/bookings/new" icon={Plus} label="Нове бронювання" />
+        {canCreateBooking ? <QuickLink to="/admin/bookings/new" icon={Plus} label="Нове бронювання" /> : null}
         <QuickLink to="/admin/calendar" icon={CalendarDays} label="Шахматка" />
         <QuickLink to="/admin/bookings" icon={NotebookPen} label="Бронювання" />
         <QuickLink to="/admin/accommodations" icon={Building2} label="Номери та будиночки" />

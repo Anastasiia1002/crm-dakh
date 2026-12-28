@@ -85,13 +85,14 @@ import type {
   RoomTypeListQuery,
 } from '@/types'
 
-function useRefresh() {
+function useRefresh(scope: 'operational' | 'catalog' = 'operational') {
   const queryClient = useQueryClient()
   return (keys: string[]) => {
     keys.forEach((key) => {
       void queryClient.invalidateQueries({ queryKey: [key] })
     })
     void queryClient.invalidateQueries({ queryKey: ['audit'] })
+    if (scope === 'catalog') return
     void queryClient.invalidateQueries({ queryKey: ['calendar'] })
     void queryClient.invalidateQueries({ queryKey: ['admin-calendar'] })
     void queryClient.invalidateQueries({ queryKey: ['admin-calendar-bookings'] })
@@ -103,6 +104,10 @@ function useRefresh() {
     void queryClient.invalidateQueries({ queryKey: ['admin-dashboard-summary'] })
     void queryClient.invalidateQueries({ queryKey: ['admin-operations-board'] })
   }
+}
+
+function useCatalogRefresh() {
+  return useRefresh('catalog')
 }
 
 export function useAdminRoomTypes(query: RoomTypeListQuery = {}, options?: { enabled?: boolean }) {
@@ -249,7 +254,7 @@ export function useDeleteAdminRoomBlock() {
 }
 
 export function useUploadAdminRoomTypeImage() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: ({
       roomTypeId,
@@ -265,7 +270,7 @@ export function useUploadAdminRoomTypeImage() {
 }
 
 export function useCreateAdminRoomTypeImage() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: ({
       roomTypeId,
@@ -279,7 +284,7 @@ export function useCreateAdminRoomTypeImage() {
 }
 
 export function useUpdateAdminRoomTypeImage() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: ({
       roomTypeId,
@@ -295,7 +300,7 @@ export function useUpdateAdminRoomTypeImage() {
 }
 
 export function useReorderAdminRoomTypeImages() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: ({ roomTypeId, imageIds }: { roomTypeId: string; imageIds: string[] }) =>
       reorderRoomTypeImages(roomTypeId, imageIds),
@@ -304,7 +309,7 @@ export function useReorderAdminRoomTypeImages() {
 }
 
 export function useDeleteAdminRoomTypeImage() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: ({ roomTypeId, imageId }: { roomTypeId: string; imageId: string }) =>
       deleteRoomTypeImage(roomTypeId, imageId),
@@ -635,7 +640,7 @@ export function useAdminInvitations(enabled = true) {
 }
 
 export function useInviteAdminUser() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: inviteAdminUser,
     onSuccess: () => refresh(['users', 'admin-invitations']),
@@ -643,7 +648,7 @@ export function useInviteAdminUser() {
 }
 
 export function useCreateAdminUser() {
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: createAdminUser,
     onSuccess: () => refresh(['users']),
@@ -652,7 +657,7 @@ export function useCreateAdminUser() {
 
 export function useUpdateAdminUser() {
   const queryClient = useQueryClient()
-  const refresh = useRefresh()
+  const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: Parameters<typeof updateAdminUser>[1] }) =>
       updateAdminUser(id, input),

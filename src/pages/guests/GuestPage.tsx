@@ -22,6 +22,7 @@ export function GuestPage() {
   const { user } = useAuth()
   const canRead = hasPermission(user, 'guests.read')
   const canWrite = canWriteGuests(user)
+  const canCreateBooking = hasPermission(user, 'bookings.create')
   const { id = '' } = useParams()
   const [historyPage, setHistoryPage] = useState(1)
   const [historyGuestId, setHistoryGuestId] = useState(id)
@@ -78,9 +79,11 @@ export function GuestPage() {
           ← Клієнти
         </Link>
         <div className="flex flex-wrap gap-2">
-          <Button asChild variant="outline">
-            <Link to={`/admin/bookings/new?guestId=${encodeURIComponent(guest.id)}`}>Створити бронювання</Link>
-          </Button>
+          {canCreateBooking ? (
+            <Button asChild variant="outline">
+              <Link to={`/admin/bookings/new?guestId=${encodeURIComponent(guest.id)}`}>Створити бронювання</Link>
+            </Button>
+          ) : null}
           {canWrite ? (
             <Button onClick={() => setEditing((open) => !open)}>
               {editing ? 'Закрити редагування' : 'Редагувати'}

@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { Link, Navigate, useNavigate } from 'react-router-dom'
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { Logo } from '@/components/brand/Logo'
 import { Button } from '@/components/ui/button'
@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { AuthRestoreState } from '@/components/ui/page-status'
 import { useAuth } from '@/hooks/useAuth'
 import { errorMessage } from '@/lib/errors'
-import { consumeReturnPath } from '@/lib/session-policy'
+import { peekReturnPath, sanitizeReturnPath } from '@/lib/session-policy'
 import { AuthLayout } from '@/layouts/AuthLayout'
 
 const schema = z.object({
@@ -22,6 +22,7 @@ type FormValues = z.infer<typeof schema>
 export function LoginPage() {
   const { user, isLoading, canRetryRestore, restoreError, retryRestore, login } = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
   const form = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { email: '', password: '' },
@@ -31,7 +32,7 @@ export function LoginPage() {
     return <AuthRestoreState error={restoreError} onRetry={retryRestore} />
   }
 
-  if (!isLoading && user) return <Navigate to="/admin" replace />
+  if (!isLoading && user) return <Navigate to={returnPathAfterLogin(location.state)} replace />
 
   if (isLoading) {
     return <AuthRestoreState slow={false} />
@@ -50,15 +51,14 @@ export function LoginPage() {
         onSubmit={form.handleSubmit(async (values) => {
           try {
             await login(values.email, values.password)
-            const next = consumeReturnPath(window.sessionStorage)
-            navigate(next)
+            navigate(returnPathAfterLogin(location.state))
           } catch (error) {
             form.setError('root', { message: errorMessage(error) })
           }
         })}
       >
-        <Field label="Електронна пошта" error={form.formState.errors.email?.message}>
-          <Input type="email" autoComplete="username" {...form.register('email')} />
+        <Field label="Електронна пошта" htmlFor="login-email" error={form.formState.errors.email?.message}>
+          <Input id="login-email" type="email" autoComplete="username" {...form.register('email')} />
         </Field>
         <Field label="Пароль" htmlFor="login-password" error={form.formState.errors.password?.message}>
           <Input id="login-password" type="password" autoComplete="current-password" {...form.register('password')} />
@@ -77,4 +77,11 @@ export function LoginPage() {
       </form>
     </AuthLayout>
   )
+}
+
+function returnPathAfterLogin(state: unknown) {
+  const stored = peekReturnPath(window.sessionStorage)
+  if (stored !== '/admin') return stored
+  const from = state && typeof state === 'object' && 'from' in state ? (state as { from?: unknown }).from : null
+  return sanitizeReturnPath(typeof from === 'string' ? from : null)
 }

@@ -207,9 +207,14 @@ export function AdminBookingForm({
     () => roomNightMap(calendarQuery.data?.roomTypes, roomId, ownBookingId),
     [calendarQuery.data, ownBookingId, roomId],
   )
+  const offerQuery = useQuery({
+    queryKey: ['admin-stay-offers', checkIn, checkOut, ownBookingId],
+    enabled: Boolean(commercial && checkIn && checkOut && checkOut > checkIn),
+    queryFn: ({ signal }) => getAdminCalendar({ from: checkIn, to: checkOut, active: true }, signal),
+  })
   const rangeQuery = useQuery({
     queryKey: ['admin-stay-range', roomId, checkIn, checkOut],
-    enabled: Boolean(commercial && roomId && checkIn && checkOut && checkOut > checkIn),
+    enabled: Boolean(commercial && roomId && checkIn && checkOut && checkOut > checkIn && offerQuery.isError),
     queryFn: ({ signal }) =>
       getAdminCalendar(
         {
@@ -221,10 +226,10 @@ export function AdminBookingForm({
         signal,
       ),
   })
-  const rangeNights = useMemo(
-    () => (rangeQuery.data ? roomNightMap(rangeQuery.data.roomTypes, roomId, ownBookingId) : null),
-    [ownBookingId, rangeQuery.data, roomId],
-  )
+  const rangeNights = useMemo(() => {
+    const source = offerQuery.data ?? rangeQuery.data
+    return source ? roomNightMap(source.roomTypes, roomId, ownBookingId) : null
+  }, [offerQuery.data, ownBookingId, rangeQuery.data, roomId])
   const currentRoom = booking?.rooms[0]
   const stayChanged = Boolean(
     booking &&
@@ -235,11 +240,6 @@ export function AdminBookingForm({
         roomId !== currentRoom.roomId ||
         ratePlanId !== currentRoom.ratePlanId),
   )
-  const offerQuery = useQuery({
-    queryKey: ['admin-stay-offers', checkIn, checkOut, ownBookingId],
-    enabled: Boolean(commercial && checkIn && checkOut && checkOut > checkIn),
-    queryFn: ({ signal }) => getAdminCalendar({ from: checkIn, to: checkOut, active: true }, signal),
-  })
   const offeredRoomIds = useMemo(() => {
     if (!offerQuery.data || !checkIn || !checkOut) return null
     const capacityByRoom = new Map(rooms.map((room) => [room.id, roomTypes.find((type) => type.id === room.roomTypeId)?.maxGuests ?? Number.POSITIVE_INFINITY]))
@@ -395,7 +395,8 @@ export function AdminBookingForm({
   const visibleErrors = showErrors ? draftErrors : fieldErrors
   const quoteBlocked = Boolean(quoteInput) && (!quoteQuery.data || quoteQuery.isFetching || quoteQuery.isError)
   const policyBlocked = !isEdit && (policyQuery.isLoading || policyQuery.isError || !rules)
-  const rangeBlocked = Boolean(checkIn && checkOut && checkOut > checkIn && (rangeQuery.isFetching || rangeQuery.isError))
+  const stayAvailabilityPending = offerQuery.isFetching || (offerQuery.isError && (rangeQuery.isFetching || rangeQuery.isError))
+  const rangeBlocked = Boolean(checkIn && checkOut && checkOut > checkIn && stayAvailabilityPending)
   const submitDisabled =
     submitting || hasFieldErrors(draftErrors) || Boolean(servicesError) || quoteBlocked || policyBlocked || rangeBlocked
 

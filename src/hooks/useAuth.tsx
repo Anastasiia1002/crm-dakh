@@ -21,7 +21,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const session = useQuery({
     queryKey: ['session'],
     queryFn: restoreSession,
-    staleTime: 0,
+    staleTime: 30_000,
     gcTime: Infinity,
     refetchOnMount: true,
     refetchOnReconnect: true,

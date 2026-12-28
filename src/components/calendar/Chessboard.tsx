@@ -1,7 +1,7 @@
 import { format } from 'date-fns'
 import { uk } from 'date-fns/locale'
 import { Info } from 'lucide-react'
-import { useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
+import { memo, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from 'react'
 import { chessboardStickyLabel, COTTAGE_KIND_GROUP_LABEL, ROOM_KIND_GROUP_LABEL } from '@/lib/accommodation-labels'
 import { chessboardCell } from '@/lib/chessboard-colors'
 import {
@@ -31,6 +31,21 @@ function offsetIndex(dates: string[], start: string) {
 function endIndex(dates: string[], endExclusive: string) {
   const index = dates.findIndex((date) => date >= endExclusive)
   return index === -1 ? dates.length : index
+}
+
+function indexBars<T extends { roomId: string; startDate: string; endDate: string }>(bars: T[], dates: string[]) {
+  const byRoom = new Map<string, Array<{ start: number; span: number; bar: T }>>()
+  for (const bar of bars) {
+    const start = offsetIndex(dates, bar.startDate)
+    const end = endIndex(dates, bar.endDate)
+    const span = end - start
+    if (span <= 0 || start >= dates.length) continue
+    const list = byRoom.get(bar.roomId)
+    const item = { start, span, bar }
+    if (list) list.push(item)
+    else byRoom.set(bar.roomId, [item])
+  }
+  return byRoom
 }
 
 function localDateLabel(iso: string) {
@@ -107,7 +122,7 @@ function useTapGuard(scrollerRef: RefObject<HTMLDivElement | null>) {
   }
 }
 
-export function Chessboard({
+function ChessboardView({
   model,
   onBooking,
   onEmpty,
@@ -126,7 +141,10 @@ export function Chessboard({
 }) {
   const today = todayIso()
   const { dates, groups } = model
+  const bookingBarsByRoom = useMemo(() => indexBars(model.bookingBars, dates), [dates, model.bookingBars])
+  const adminBarsByRoom = useMemo(() => indexBars(model.adminBars, dates), [dates, model.adminBars])
   const scrollerRef = useRef<HTMLDivElement>(null)
+  const compactDatesRef = useRef<HTMLDivElement>(null)
   const [availableWidth, setAvailableWidth] = useState(compact ? 358 : 960)
   const [moreDates, setMoreDates] = useState(false)
   const [roomDetails, setRoomDetails] = useState<ChessboardRoomRow | null>(null)
@@ -143,6 +161,7 @@ export function Chessboard({
     const sync = () => {
       setAvailableWidth(node.clientWidth)
       setMoreDates(node.scrollWidth - node.clientWidth - node.scrollLeft > 4)
+      if (compactDatesRef.current) compactDatesRef.current.scrollLeft = node.scrollLeft
     }
     sync()
     const observer = new ResizeObserver(sync)
@@ -154,48 +173,63 @@ export function Chessboard({
     }
   }, [dates.length, LABEL_WIDTH, CELL])
 
+  const dateHeader = (
+    <div className={cn('flex bg-surface', !compact && 'sticky top-0 z-20')}>
+      <div
+        className="sticky left-0 z-30 shrink-0 border-r border-b border-border bg-surface"
+        style={{ width: LABEL_WIDTH }}
+      />
+      <div className="flex" style={{ width }}>
+        {dates.map((date) => {
+          const day = calendarWeekday(date)
+          const weekend = day === 0 || day === 6
+          return (
+            <div
+              key={date}
+              className={cn(
+                'shrink-0 border-b border-l border-border px-1 py-2 text-center',
+                date === today && 'bg-surface-muted',
+                weekend && date !== today && 'bg-secondary/70',
+              )}
+              style={{ width: CELL }}
+              title={localDateLabel(date)}
+            >
+              <div className="text-[10px] tracking-[0.12em] text-muted uppercase">
+                {WEEKDAY_LABELS[day]}
+              </div>
+              <div className={cn('leading-none', compact ? 'text-sm font-medium' : 'font-serif text-lg')}>
+                {calendarDayOfMonth(date)}
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+
   return (
     <div className={cn('relative', !compact && 'min-h-0 flex-1')}>
+      {compact ? (
+        <div
+          data-chessboard-dates=""
+          className="sticky z-20 overflow-hidden rounded-t-md border border-b-0 border-border bg-surface"
+          style={{ top: 'calc(var(--admin-header-offset) + var(--calendar-compact-controls-height))' }}
+        >
+          <div ref={compactDatesRef} className="overflow-hidden">
+            <div className="min-w-max">{dateHeader}</div>
+          </div>
+        </div>
+      ) : null}
       <div
         ref={scrollerRef}
         className={cn(
-          'scroll-thin rounded-md border border-border bg-surface',
+          'scroll-thin border border-border bg-surface',
           GRID_PAN,
-          compact ? 'overflow-x-auto overscroll-x-contain' : 'h-full overflow-auto overscroll-contain',
+          compact ? 'overflow-x-auto overscroll-x-contain rounded-b-md' : 'h-full overflow-auto overscroll-contain rounded-md',
         )}
       >
         <div className="min-w-max">
-          <div className="sticky top-0 z-20 flex bg-surface">
-            <div
-              className="sticky left-0 z-30 shrink-0 border-r border-b border-border bg-surface"
-              style={{ width: LABEL_WIDTH }}
-            />
-            <div className="flex" style={{ width }}>
-              {dates.map((date) => {
-                const day = calendarWeekday(date)
-                const weekend = day === 0 || day === 6
-                return (
-                  <div
-                    key={date}
-                    className={cn(
-                      'shrink-0 border-b border-l border-border px-1 py-2 text-center',
-                      date === today && 'bg-surface-muted',
-                      weekend && date !== today && 'bg-secondary/70',
-                    )}
-                    style={{ width: CELL }}
-                    title={localDateLabel(date)}
-                  >
-                    <div className="text-[10px] tracking-[0.12em] text-muted uppercase">
-                      {WEEKDAY_LABELS[day]}
-                    </div>
-                    <div className={cn('leading-none', compact ? 'text-sm font-medium' : 'font-serif text-lg')}>
-                      {calendarDayOfMonth(date)}
-                    </div>
-                  </div>
-                )
-              })}
-            </div>
-          </div>
+          {compact ? null : dateHeader}
 
           {groups.map((group) => (
             <div key={group.kind}>
@@ -212,23 +246,8 @@ export function Chessboard({
                 <div className="shrink-0" style={{ width }} aria-hidden />
               </div>
               {group.rooms.map((room) => {
-                const stayBars = model.bookingBars
-                  .filter((bar) => bar.roomId === room.roomId)
-                  .map((bar) => {
-                    const start = offsetIndex(dates, bar.startDate)
-                    const end = endIndex(dates, bar.endDate)
-                    return { start, span: end - start, bar }
-                  })
-                  .filter((item) => item.span > 0 && item.start < dates.length)
-
-                const adminBars = model.adminBars
-                  .filter((bar) => bar.roomId === room.roomId)
-                  .map((bar) => {
-                    const start = offsetIndex(dates, bar.startDate)
-                    const end = endIndex(dates, bar.endDate)
-                    return { start, span: end - start, bar }
-                  })
-                  .filter((item) => item.span > 0 && item.start < dates.length)
+                const stayBars = bookingBarsByRoom.get(room.roomId) ?? []
+                const adminBars = adminBarsByRoom.get(room.roomId) ?? []
 
                 const sticky = compact
                   ? chessboardCompactStickyLabel({
@@ -490,3 +509,5 @@ export function Chessboard({
     </div>
   )
 }
+
+export const Chessboard = memo(ChessboardView)

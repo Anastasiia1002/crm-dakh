@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { GuestExportDialog } from '@/components/guests/GuestExportDialog'
 import { GuestFilters } from '@/components/guests/GuestFilters'
@@ -54,6 +54,7 @@ export function GuestsPage() {
   const exporter = useExportGuests()
 
   const search = params.get('q') ?? ''
+  const [searchDraft, setSearchDraft] = useState(search)
   const page = Math.max(1, Number(params.get('page') ?? '1') || 1)
   const lastVisitParam = params.get('lastVisit')
   const lastVisitFilter: LastVisitFilter = isLastVisit(lastVisitParam) ? lastVisitParam : 'all'
@@ -104,6 +105,16 @@ export function GuestsPage() {
     setParams(copy, { replace: true })
   }
 
+  useEffect(() => {
+    setSearchDraft(search)
+  }, [search])
+
+  useEffect(() => {
+    if (searchDraft === search) return
+    const timer = window.setTimeout(() => patch({ q: searchDraft }), 300)
+    return () => window.clearTimeout(timer)
+  }, [search, searchDraft])
+
   if (!canRead) {
     return <AccessDenied detail="Клієнти доступні співробітникам із правом перегляду гостей." />
   }
@@ -148,7 +159,7 @@ export function GuestsPage() {
         <TabsContent value="directory" className="space-y-6">
 
       <GuestFilters
-        search={search}
+        search={searchDraft}
         lastVisit={lastVisitFilter}
         visitCountMin={visitCountMin}
         visitCountMax={visitCountMax}
@@ -156,7 +167,7 @@ export function GuestsPage() {
         registeredTo={registeredTo}
         sort={sort}
         order={order}
-        onSearch={(value) => patch({ q: value })}
+        onSearch={setSearchDraft}
         onLastVisit={(value) => patch({ lastVisit: value })}
         onVisitCountMin={(value) => patch({ visitMin: value })}
         onVisitCountMax={(value) => patch({ visitMax: value })}

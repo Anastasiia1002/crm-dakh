@@ -23,19 +23,22 @@ export type OperationList = {
 }
 
 async function listOperationBookings(query: AdminBookingListQuery, signal: AbortSignal): Promise<OperationList> {
-  const items: OperationBooking[] = []
-  let page = 1
-  let total = 0
-  while (true) {
-    const result = await listAdminBookings({ ...query, page, limit: OPERATION_PAGE_LIMIT }, signal)
-    total = result.pagination.total
-    items.push(...result.items.map(toOperationBooking))
-    const decision = operationPageDecision(page, result.pagination.totalPages, result.items.length)
-    if (decision === 'done') {
-      return { items: uniqueOperationBookings(items), complete: true, total, hotelLocal: true }
-    }
-    page += 1
+  const first = await listAdminBookings({ ...query, page: 1, limit: OPERATION_PAGE_LIMIT }, signal)
+  const items: OperationBooking[] = first.items.map(toOperationBooking)
+  const total = first.pagination.total
+  const totalPages = first.pagination.totalPages
+  if (operationPageDecision(1, totalPages, first.items.length) === 'done') {
+    return { items: uniqueOperationBookings(items), complete: true, total, hotelLocal: true }
   }
+  const rest = await Promise.all(
+    Array.from({ length: totalPages - 1 }, (_, index) =>
+      listAdminBookings({ ...query, page: index + 2, limit: OPERATION_PAGE_LIMIT }, signal),
+    ),
+  )
+  for (const result of rest) {
+    items.push(...result.items.map(toOperationBooking))
+  }
+  return { items: uniqueOperationBookings(items), complete: true, total, hotelLocal: true }
 }
 
 async function listCreatedOnHotelDate(date: string, signal: AbortSignal): Promise<OperationList> {
