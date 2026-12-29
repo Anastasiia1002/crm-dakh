@@ -26,7 +26,7 @@ const accepted = invitationAcceptedMessage(
 )
 assert(accepted.includes('Запрошення створено'), 'create copy names invitation lifecycle')
 assert(accepted.includes('прийняв лист'), 'accepted copy names provider acceptance')
-assert(accepted.includes('<msg-1>'), 'accepted copy keeps provider message id')
+assert(!accepted.includes('<msg-1>'), 'accepted copy keeps provider message id out of staff toast')
 assert(accepted.includes('не підтвердження отримання'), 'accepted copy does not claim inbox delivery')
 assert(!accepted.includes('надіслано'), 'accepted copy avoids sent wording')
 
