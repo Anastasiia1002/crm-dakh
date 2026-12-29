@@ -33,6 +33,28 @@ import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 
 type Draft = EmailTemplateContent
 type FocusedField = 'subject' | 'heading' | 'body' | 'signature'
+type PreviewMode = 'desktop' | '768' | '600' | '430' | '390' | '375' | '320'
+
+const PREVIEW_WIDTH: Record<PreviewMode, string> = {
+  desktop: '100%',
+  '768': '768px',
+  '600': '600px',
+  '430': '430px',
+  '390': '390px',
+  '375': '375px',
+  '320': '320px',
+}
+
+function previewPreheader(html: string | undefined) {
+  if (!html) return ''
+  const match = /data-preheader="([^"]*)"/.exec(html)
+  return match?.[1] ?? ''
+}
+
+function missingRequiredVariables(detail: EmailTemplateDetail, draft: Draft) {
+  const haystack = `${draft.subject}\n${draft.heading}\n${draft.body}\n${draft.ctaLabel ?? ''}\n${draft.signature}`
+  return detail.variables.filter((variable) => variable.required && !haystack.includes(`{{${variable.key}}}`))
+}
 
 const emptyDraft: Draft = { subject: '', heading: '', body: '', ctaLabel: null, signature: '' }
 
@@ -231,7 +253,7 @@ function TemplateEditor({
   const [loaded, setLoaded] = useState('')
   const [busy, setBusy] = useState<'save' | 'restore' | 'test' | null>(null)
   const [restoreOpen, setRestoreOpen] = useState(false)
-  const [previewMode, setPreviewMode] = useState<'desktop' | 'mobile'>('desktop')
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
   const [previewSource, setPreviewSource] = useState<Draft>(emptyDraft)
   const focus = useRef<FocusedField>('body')
 
@@ -363,11 +385,26 @@ function TemplateEditor({
           </Field>
         </div>
         {summary ? <p className="text-sm text-muted-foreground">{summary.descriptionUk}</p> : null}
+        <p className="text-xs text-muted-foreground">
+          Системний шаблон DAKH. Можна змінювати тему, заголовок, текст, підпис кнопки і підпис листа. Логотип, картки з даними, коди, адреси кнопок і службові попередження формує система.
+        </p>
         {detail.isLoading ? <LoadingState /> : null}
         {detail.isError ? <p className="text-sm text-destructive">{errorMessage(detail.error)}</p> : null}
         {detail.data ? (
           <>
-            <p className="text-xs text-muted-foreground">{stamp(detail.data.updatedAt, detail.data.updatedByName)}</p>
+            <p className="text-xs text-muted-foreground">
+              {detail.data.customized ? 'Збережена версія готелю. ' : 'Стандартний текст DAKH. '}
+              {stamp(detail.data.updatedAt, detail.data.updatedByName)}
+            </p>
+            {missingRequiredVariables(detail.data, draft).length > 0 ? (
+              <p className="text-sm text-destructive">
+                Бракує обов’язкових змінних:{' '}
+                {missingRequiredVariables(detail.data, draft)
+                  .map((variable) => variable.labelUk)
+                  .join(', ')}
+                .
+              </p>
+            ) : null}
             <Field label="Тема" htmlFor="email-subject">
               <Input
                 id="email-subject"
@@ -469,17 +506,32 @@ function TemplateEditor({
       <aside className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium">Попередній перегляд</p>
-          <div className="flex gap-1">
-            <Button type="button" size="sm" variant={previewMode === 'desktop' ? 'default' : 'outline'} aria-pressed={previewMode === 'desktop'} onClick={() => setPreviewMode('desktop')}>
-              Комп’ютер
-            </Button>
-            <Button type="button" size="sm" variant={previewMode === 'mobile' ? 'default' : 'outline'} aria-pressed={previewMode === 'mobile'} onClick={() => setPreviewMode('mobile')}>
-              Телефон
-            </Button>
+          <div className="flex flex-wrap justify-end gap-1">
+            {([
+              ['desktop', 'Комп’ютер'],
+              ['768', '768'],
+              ['600', '600'],
+              ['430', '430'],
+              ['390', '390'],
+              ['375', '375'],
+              ['320', '320'],
+            ] as const).map(([mode, label]) => (
+              <Button
+                key={mode}
+                type="button"
+                size="sm"
+                variant={previewMode === mode ? 'default' : 'outline'}
+                aria-pressed={previewMode === mode}
+                onClick={() => setPreviewMode(mode)}
+              >
+                {label}
+              </Button>
+            ))}
           </div>
         </div>
         <p className="text-xs text-muted-foreground">Тема: {preview.data?.subject ?? '…'}</p>
-        <div className={previewMode === 'mobile' ? 'mx-auto w-[375px] max-w-full' : 'w-full'}>
+        <p className="text-xs text-muted-foreground">Прехедер: {previewPreheader(preview.data?.html) || '…'}</p>
+        <div className="mx-auto max-w-full overflow-x-auto" style={{ width: PREVIEW_WIDTH[previewMode] }}>
           <iframe
             title="Попередній перегляд листа"
             sandbox=""
@@ -601,7 +653,7 @@ function BrandingPanel({ canEdit, onDirtyChange }: { canEdit: boolean; onDirtyCh
           <Input id="brand-email" value={draft.email ?? ''} readOnly />
         </Field>
       </div>
-      <Field label="Логотип" htmlFor="brand-logo" hint={`Лише https-адреса файлу ${files}. Порожнє поле лишає текстовий знак DAKH.`}>
+      <Field label="Логотип" htmlFor="brand-logo" hint={`Лише https-адреса файлу ${files}. Порожнє поле використовує офіційний логотип із публічної адреси сайту.`}>
         <Input
           id="brand-logo"
           value={draft.logoUrl ?? ''}

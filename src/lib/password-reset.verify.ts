@@ -147,7 +147,7 @@ async function main() {
   assert(STAFF_PASSWORD_RESET_TEMPLATE.variables.every((item) => !item.key.includes('url') && item.key !== 'reset.token'), 'no invented reset URL variable')
   assert(STAFF_PASSWORD_RESET_TEMPLATE.defaults.uk.body.includes('{{employee.firstName}}'), 'uk body keeps first name')
   assert(STAFF_PASSWORD_RESET_TEMPLATE.defaults.uk.body.includes('{{reset.ttlMinutes}}'), 'uk body keeps ttl')
-  assert(STAFF_PASSWORD_RESET_TEMPLATE.defaults.en.ctaLabel === 'Reset password', 'english CTA')
+  assert(STAFF_PASSWORD_RESET_TEMPLATE.defaults.en.ctaLabel === 'Create a new password', 'english CTA')
   const templatesPage = readFileSync(new URL('../pages/settings/EmailTemplatesPage.tsx', import.meta.url), 'utf8')
   assert(templatesPage.includes('isSupportedEmailTemplateKey'), 'template manager uses the registry')
   assert(templatesPage.includes('previewEmailTemplate'), 'preview remains available')
