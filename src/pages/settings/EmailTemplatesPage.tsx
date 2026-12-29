@@ -48,6 +48,13 @@ const PREVIEW_WIDTH: Record<PreviewMode, string> = {
 
 function testEmailFailureMessage(error: unknown) {
   if (error instanceof ApiError && error.status === 503 && error.code === 'EMAIL_UNAVAILABLE') {
+    const outcome = error.emailFailure?.outcome
+    if (outcome === 'unknown') {
+      return 'Результат надсилання тестового листа невідомий. Перевірте пошту перед повторною спробою.'
+    }
+    if (outcome === 'disabled') {
+      return 'Надсилання листів вимкнено. Тестовий лист не надіслано.'
+    }
     return 'Не вдалося надіслати тестовий лист. Поштовий сервіс не підтвердив приймання.'
   }
   return errorMessage(error)
