@@ -57,3 +57,28 @@ export const STAFF_PASSWORD_RESET_TEMPLATE = {
 export function isSupportedEmailTemplateKey(key: string): key is EmailTemplateKey {
   return (EMAIL_TEMPLATE_KEYS as readonly string[]).includes(key)
 }
+
+/** Group labels for the settings selector. Keys stay the backend identifiers. */
+export const EMAIL_TEMPLATE_GROUPS = [
+  {
+    id: 'guest',
+    labelUk: 'Для гостей',
+    keys: [
+      'booking.otp',
+      'booking.confirmation',
+      'booking.confirmation_recovery',
+      'review.hotel_invite',
+      'review.restaurant_invite',
+    ],
+  },
+  {
+    id: 'staff',
+    labelUk: 'Для співробітників',
+    keys: ['staff.invite', 'staff.password_reset'],
+  },
+  {
+    id: 'service',
+    labelUk: 'Службові повідомлення',
+    keys: ['contact.inbox'],
+  },
+] as const
