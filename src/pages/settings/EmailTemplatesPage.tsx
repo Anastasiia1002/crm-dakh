@@ -27,6 +27,7 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
 import { isSupportedEmailTemplateKey } from '@/lib/email-template-registry'
+import { ApiError } from '@/lib/api-error'
 import { errorMessage } from '@/lib/errors'
 import { hasPermission } from '@/lib/permissions'
 import { CATALOG_STALE_TIME } from '@/lib/queryClient'
@@ -43,6 +44,13 @@ const PREVIEW_WIDTH: Record<PreviewMode, string> = {
   '390': '390px',
   '375': '375px',
   '320': '320px',
+}
+
+function testEmailFailureMessage(error: unknown) {
+  if (error instanceof ApiError && error.status === 503 && error.code === 'EMAIL_UNAVAILABLE') {
+    return 'Не вдалося надіслати тестовий лист. Поштовий сервіс не підтвердив приймання.'
+  }
+  return errorMessage(error)
 }
 
 function previewPreheader(html: string | undefined) {
@@ -346,9 +354,9 @@ function TemplateEditor({
     setBusy('test')
     try {
       await sendTestEmail(templateKey, locale)
-      toast.success('Тестовий лист поставлено у чергу на вашу адресу')
+      toast.success('Поштовий сервіс прийняв тестовий лист. Це ще не підтвердження отримання.')
     } catch (error) {
-      toast.error(errorMessage(error))
+      toast.error(testEmailFailureMessage(error))
     } finally {
       setBusy(null)
     }

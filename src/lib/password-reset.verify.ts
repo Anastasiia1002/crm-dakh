@@ -151,6 +151,9 @@ async function main() {
   const templatesPage = readFileSync(new URL('../pages/settings/EmailTemplatesPage.tsx', import.meta.url), 'utf8')
   assert(templatesPage.includes('isSupportedEmailTemplateKey'), 'template manager uses the registry')
   assert(templatesPage.includes('previewEmailTemplate'), 'preview remains available')
+  assert(!templatesPage.includes('поставлено у чергу'), 'test send does not claim the letter was queued')
+  assert(templatesPage.includes('Поштовий сервіс прийняв тестовий лист'), 'test send names provider acceptance')
+  assert(templatesPage.includes('Це ще не підтвердження отримання'), 'test send does not claim inbox delivery')
   assert(templatesPage.includes('restoreEmailTemplate'), 'restore defaults remains available')
   assert(templatesPage.includes('Адресу кнопки задає система'), 'reset URL stays system-controlled')
 
