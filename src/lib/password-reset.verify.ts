@@ -154,6 +154,9 @@ async function main() {
   assert(!templatesPage.includes('поставлено у чергу'), 'test send does not claim the letter was queued')
   assert(templatesPage.includes('Поштовий сервіс прийняв тестовий лист'), 'test send names provider acceptance')
   assert(templatesPage.includes('Це ще не підтвердження отримання'), 'test send does not claim inbox delivery')
+  assert(templatesPage.includes('Результат надсилання тестового листа невідомий'), 'test send names an unknown submission outcome')
+  assert(templatesPage.includes('Надсилання листів вимкнено'), 'test send names disabled delivery')
+  assert(templatesPage.includes('Поштовий сервіс не підтвердив приймання'), 'test send names a failed submission')
   assert(templatesPage.includes('restoreEmailTemplate'), 'restore defaults remains available')
   assert(templatesPage.includes('Адресу кнопки задає система'), 'reset URL stays system-controlled')
 
