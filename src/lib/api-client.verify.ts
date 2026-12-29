@@ -307,6 +307,34 @@ async function main() {
   })
   console.log('PASS: network timeout does not destroy session')
 
+  // 9) Invitation email failure keeps EMAIL_UNAVAILABLE details
+  resetApiClientForTests()
+  clearAuthStorage()
+  writeRefreshToken('refresh-keep')
+  setAccessToken('access-ok')
+  await withMockFetch(async (url) => {
+    if (url.endsWith('/api/admin/users/invitations')) {
+      return jsonResponse(503, {
+        error: 'EMAIL_UNAVAILABLE',
+        message: 'Сервіс електронної пошти недоступний',
+        details: { outcome: 'unknown', invitationId: 'inv-1', invitationStatus: 'pending', provider: 'brevo' },
+      })
+    }
+    return jsonResponse(404, {})
+  }, async () => {
+    let thrown: unknown
+    try {
+      await apiRequest('/api/admin/users/invitations', { method: 'POST', body: { email: 'staff@dakh.example' } })
+    } catch (error) {
+      thrown = error
+    }
+    assert(thrown instanceof ApiError && thrown.status === 503, 'email failure status')
+    assert(thrown instanceof ApiError && thrown.code === 'EMAIL_UNAVAILABLE', 'email failure code')
+    assert(thrown instanceof ApiError && thrown.emailFailure?.outcome === 'unknown', 'unknown outcome preserved')
+    assert(thrown instanceof ApiError && thrown.emailFailure?.invitationStatus === 'pending', 'invitation stays pending')
+  })
+  console.log('PASS: EMAIL_UNAVAILABLE keeps invitation delivery details')
+
   console.log('All api-client auth/refresh checks passed.')
 }
 

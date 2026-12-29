@@ -643,7 +643,7 @@ export function useInviteAdminUser() {
   const refresh = useCatalogRefresh()
   return useMutation({
     mutationFn: inviteAdminUser,
-    onSuccess: () => refresh(['users', 'admin-invitations']),
+    onSettled: () => refresh(['users', 'admin-invitations']),
   })
 }
 

@@ -32,6 +32,7 @@ import {
 } from '@/hooks/useHotel'
 import { ApiError } from '@/lib/api-error'
 import { errorMessage } from '@/lib/errors'
+import { invitationAcceptedMessage, invitationEmailFailureMessage } from '@/lib/invite-email-delivery'
 import { formatDateTime } from '@/lib/format'
 import { staffInviteRoleLabel, userRoleLabel } from '@/lib/labels'
 import {
@@ -485,8 +486,8 @@ export function UsersPage() {
               lastName: resending.lastName,
               role: resending.role,
             })
-            .then(() => {
-              toast.success('Запрошення надіслано знову')
+            .then((result) => {
+              toast.success(invitationAcceptedMessage(result, true))
               setResending(null)
             })
             .catch((error) => toast.error(userErrorMessage(error)))
@@ -696,8 +697,8 @@ function InviteAdminDialog({ open, onOpenChange }: { open: boolean; onOpenChange
               lastName: values.lastName,
               role: values.role,
             })
-            .then(() => {
-              toast.success('Запрошення надіслано')
+            .then((result) => {
+              toast.success(invitationAcceptedMessage(result, false))
               resetAndClose()
             })
             .catch((error) => toast.error(userErrorMessage(error)))
@@ -1054,7 +1055,7 @@ function userErrorMessage(error: unknown) {
     return 'Термін дії запрошення минув. Надішліть нове запрошення.'
   }
   if (error.status === 503 && error.code === 'EMAIL_UNAVAILABLE') {
-    return 'Не вдалося надіслати лист. Спробуйте ще раз пізніше.'
+    return invitationEmailFailureMessage(error) ?? 'Запрошення створено, але лист не прийнято поштовим сервісом. Запрошення лишається активним.'
   }
   if (error.status === 409) {
     if (error.code === 'EMAIL_ALREADY_EXISTS') return 'Користувач з такою поштою вже існує'

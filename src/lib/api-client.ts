@@ -1,4 +1,4 @@
-import { ApiError } from '@/lib/api-error'
+import { ApiError, type EmailFailureDetails } from '@/lib/api-error'
 import { assertViteApiBaseUrl } from '@/lib/api-env'
 import { redirectToLogin } from '@/lib/auth-redirect'
 import { clearAuthStorage, readRefreshToken, REFRESH_TOKEN_KEY, writeRefreshToken } from '@/lib/auth-storage'
@@ -274,6 +274,7 @@ async function readError(response: Response): Promise<ApiError> {
   let code: string | undefined
   let details: string[] | undefined
   let retryAfterSeconds: number | undefined
+  let emailFailure: EmailFailureDetails | undefined
   let message = 'Не вдалося виконати запит'
   try {
     const body: unknown = await response.json()
@@ -283,6 +284,7 @@ async function readError(response: Response): Promise<ApiError> {
       const safe = safeMessage(record.message)
       if (safe) message = safe
       details = safeDetails(record.details)
+      emailFailure = safeEmailFailure(record.details)
       if (typeof record.retryAfterSeconds === 'number' && Number.isFinite(record.retryAfterSeconds)) {
         retryAfterSeconds = Math.max(1, Math.ceil(record.retryAfterSeconds))
       }
@@ -293,6 +295,9 @@ async function readError(response: Response): Promise<ApiError> {
 
   if (response.status === 429) {
     return new ApiError('Забагато спроб. Спробуйте пізніше.', 429, code, details, retryAfterSeconds)
+  }
+  if (response.status === 503 && code === 'EMAIL_UNAVAILABLE') {
+    return new ApiError(message, 503, code, details, retryAfterSeconds, emailFailure)
   }
   if (response.status >= 500) {
     return new ApiError('Сервер тимчасово недоступний. Спробуйте пізніше.', response.status, code)
@@ -315,6 +320,21 @@ function safeDetails(value: unknown) {
     return message ? [message] : []
   })
   return details.length > 0 ? details : undefined
+}
+
+function safeEmailFailure(value: unknown): EmailFailureDetails | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as { outcome?: unknown; invitationId?: unknown; invitationStatus?: unknown; provider?: unknown }
+  if (record.outcome !== 'failed' && record.outcome !== 'unknown' && record.outcome !== 'disabled') return undefined
+  const failure: EmailFailureDetails = { outcome: record.outcome }
+  if (typeof record.invitationId === 'string' && record.invitationId.trim()) failure.invitationId = record.invitationId.trim()
+  if (typeof record.invitationStatus === 'string' && record.invitationStatus.trim()) {
+    failure.invitationStatus = record.invitationStatus.trim()
+  }
+  if (typeof record.provider === 'string' && record.provider.trim() && record.provider.trim().length <= 40) {
+    failure.provider = record.provider.trim()
+  }
+  return failure
 }
 
 export function installAuthStorageListener() {

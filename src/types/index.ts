@@ -788,6 +788,18 @@ export type AdminInvitation = {
   createdAt: string
 }
 
+export type AdminInvitationEmailDeliveryStatus = 'accepted' | 'failed' | 'unknown' | 'disabled'
+
+export type AdminInvitationEmailDelivery = {
+  status: AdminInvitationEmailDeliveryStatus
+  provider: string
+  messageId: string | null
+}
+
+export type AdminInvitationCreateResult = AdminInvitation & {
+  emailDelivery?: AdminInvitationEmailDelivery
+}
+
 export type AdminInvitationPreview = {
   email: string
   firstName: string
