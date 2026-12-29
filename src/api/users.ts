@@ -2,6 +2,8 @@ import { apiRequest } from '@/lib/api-client'
 import { mapBackendRole, mapFrontendRole, type BackendAdminRole } from '@/lib/roles'
 import type {
   AdminInvitation,
+  AdminInvitationCreateResult,
+  AdminInvitationEmailDelivery,
   AdminInvitationPreview,
   AdminUser,
   AdminUserCreateInput,
@@ -68,6 +70,11 @@ type BackendInvitation = {
   expiresAt: string
   acceptedAt: string | null
   createdAt: string
+  emailDelivery?: {
+    status?: unknown
+    provider?: unknown
+    messageId?: unknown
+  }
 }
 
 export async function listAdminInvitations(): Promise<AdminInvitation[]> {
@@ -75,7 +82,7 @@ export async function listAdminInvitations(): Promise<AdminInvitation[]> {
   return page.items.map(toInvitation)
 }
 
-export async function inviteAdminUser(input: InviteAdminUserInput): Promise<AdminInvitation> {
+export async function inviteAdminUser(input: InviteAdminUserInput): Promise<AdminInvitationCreateResult> {
   const created = await apiRequest<BackendInvitation>('/api/admin/users/invitations', {
     method: 'POST',
     body: {
@@ -85,7 +92,22 @@ export async function inviteAdminUser(input: InviteAdminUserInput): Promise<Admi
       role: mapFrontendRole(input.role),
     },
   })
-  return toInvitation(created)
+  return {
+    ...toInvitation(created),
+    emailDelivery: toEmailDelivery(created.emailDelivery),
+  }
+}
+
+function toEmailDelivery(value: BackendInvitation['emailDelivery']): AdminInvitationEmailDelivery | undefined {
+  if (!value || typeof value !== 'object') return undefined
+  if (value.status !== 'accepted' && value.status !== 'failed' && value.status !== 'unknown' && value.status !== 'disabled') {
+    return undefined
+  }
+  return {
+    status: value.status,
+    provider: typeof value.provider === 'string' ? value.provider : '',
+    messageId: typeof value.messageId === 'string' && value.messageId.trim() ? value.messageId.trim() : null,
+  }
 }
 
 export async function previewAdminInvite(token: string): Promise<AdminInvitationPreview> {
