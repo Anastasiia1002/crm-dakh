@@ -31,24 +31,24 @@ export const STAFF_PASSWORD_RESET_TEMPLATE = {
   defaults: {
     uk: {
       subject: 'Відновлення пароля DAKH CRM',
-      heading: 'DAKH CRM',
+      heading: 'Відновлення пароля',
       body: [
         'Вітаємо, {{employee.firstName}}.',
         'Ми отримали запит на відновлення пароля DAKH CRM.',
-        'Натисніть кнопку нижче, щоб встановити новий пароль. Посилання дійсне {{reset.ttlMinutes}} хв.',
+        'Створіть новий пароль за посиланням нижче. Воно дійсне {{reset.ttlMinutes}} хв.',
       ].join('\n'),
-      ctaLabel: 'Відновити пароль',
+      ctaLabel: 'Створити новий пароль',
       signature: 'Якщо ви не запитували відновлення пароля, проігноруйте цей лист.',
     },
     en: {
       subject: 'Reset your DAKH CRM password',
-      heading: 'DAKH CRM',
+      heading: 'Password recovery',
       body: [
         'Hello, {{employee.firstName}}.',
         'We received a request to reset your DAKH CRM password.',
-        'Use the button below to set a new password. The link is valid for {{reset.ttlMinutes}} minutes.',
+        'Create a new password with the link below. It is valid for {{reset.ttlMinutes}} minutes.',
       ].join('\n'),
-      ctaLabel: 'Reset password',
+      ctaLabel: 'Create a new password',
       signature: 'If you did not request a password reset, you can ignore this email.',
     },
   },
