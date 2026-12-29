@@ -149,9 +149,14 @@ export function SettingsPage() {
   const [editing, setEditing] = useState<CancellationPolicy | 'new' | null>(null)
   const [hotelDirty, setHotelDirty] = useState(false)
   const [bookingDirty, setBookingDirty] = useState(false)
+  const [emailDirty, setEmailDirty] = useState(false)
   const onHotelDirty = useCallback((dirty: boolean) => setHotelDirty(dirty), [])
   const onBookingDirty = useCallback((dirty: boolean) => setBookingDirty(dirty), [])
-  const sectionDirty = (tab === 'general' && hotelDirty) || (tab === 'booking' && (bookingDirty || editing !== null))
+  const onEmailDirty = useCallback((dirty: boolean) => setEmailDirty(dirty), [])
+  const sectionDirty =
+    (tab === 'general' && hotelDirty) ||
+    (tab === 'booking' && (bookingDirty || editing !== null)) ||
+    (tab === 'email' && emailDirty)
   const blocker = useBlocker(canRead && sectionDirty)
 
   useEffect(() => {
@@ -183,7 +188,7 @@ export function SettingsPage() {
   }
 
   return (
-    <div className={tab === 'email' ? 'max-w-6xl space-y-6' : 'max-w-3xl space-y-6'}>
+    <div className={tab === 'email' ? 'w-full max-w-[88rem] min-w-0 space-y-6' : 'max-w-3xl space-y-6'}>
       <PageHeader
         title="Налаштування"
         description="Кожен розділ зберігається окремо. Помилки форми лишаються в полях після невдалого збереження."
@@ -269,7 +274,7 @@ export function SettingsPage() {
         />
       </section> : null}
 
-      {tab === 'email' ? <EmailTemplatesPanel embedded /> : null}
+      {tab === 'email' ? <EmailTemplatesPanel embedded onDirtyChange={onEmailDirty} /> : null}
 
       {tab === 'integrations' ? <section className="rounded-md border border-border bg-surface px-4 py-4">
         {hotel.isLoading && !hotel.data ? <LoadingState /> : null}

@@ -81,10 +81,16 @@ export function updateEmailTemplate(key: string, locale: EmailLocale, content: E
   })
 }
 
-export function previewEmailTemplate(key: string, locale: EmailLocale, content: EmailTemplateContent) {
+export function previewEmailTemplate(
+  key: string,
+  locale: EmailLocale,
+  content: EmailTemplateContent,
+  signal?: AbortSignal,
+) {
   return apiRequest<EmailPreview>(`/api/admin/email-templates/${encodeURIComponent(key)}/preview`, {
     method: 'POST',
     body: { locale, ...content },
+    signal,
   })
 }
 
