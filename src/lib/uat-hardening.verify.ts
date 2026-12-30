@@ -69,7 +69,7 @@ const inquiries = source('../pages/inquiries/InquiriesPage.tsx')
 const inquiryDetail = source('../pages/inquiries/InquiryDetailPage.tsx')
 assert(inquiries.includes('MobileList'), 'inquiries have mobile cards')
 assert(inquiries.includes("hasPermission(user, 'bookings.read')"), 'inquiries require booking read')
-assert(inquiryDetail.includes('disabled={!inquiry.unitId || reserve.isPending}'), 'Instagram reservation stays blocked without a room')
+assert(inquiryDetail.includes('disabled={!unitId || reserve.isPending}'), 'Instagram reservation stays blocked without a room')
 
 const settings = source('../pages/settings/SettingsPage.tsx')
 assert(settings.includes('blocker.reset()'), 'settings unsaved dialog can stay on the page')
