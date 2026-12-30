@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate, useParams } from 'react-router-dom'
+import { listAllRoomTypes } from '@/api/accommodations'
 import { AdminServicePicker } from '@/components/bookings/AdminServicePicker'
 import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { Badge } from '@/components/ui/badge'
@@ -35,6 +37,7 @@ import {
 } from '@/lib/inquiries'
 import { inquiryProcessingLabel, inquiryReadinessLabel, inquirySourceLabel } from '@/lib/labels'
 import { hasPermission } from '@/lib/permissions'
+import { CATALOG_STALE_TIME } from '@/lib/queryClient'
 
 type Draft = {
   guestName: string
@@ -65,6 +68,17 @@ export function InquiryDetailPage() {
   const availability = useInquiryAvailability(id, canRead && Boolean(inquiry) && !inquiry?.bookingId)
   const quote = useInquiryQuote(id, canRead && Boolean(assignedUnitId(inquiry ?? emptyInquiry())))
   const servicesCatalog = useAdminServices({ enabled: canRead })
+  const roomTypes = useQuery({
+    queryKey: ['admin-room-types-all', { active: undefined }],
+    queryFn: ({ signal }) => listAllRoomTypes({}, signal),
+    enabled: canRead,
+    staleTime: CATALOG_STALE_TIME,
+  })
+  const categoryNameById = useMemo(() => {
+    const names = new Map<string, string>()
+    for (const type of roomTypes.data ?? []) names.set(type.id, type.name)
+    return names
+  }, [roomTypes.data])
   const save = useSaveInquiryWorkspace(id)
   const replaceServices = useReplaceInquiryServices(id)
   const update = useUpdateInquiryStatus(id)
@@ -244,7 +258,12 @@ export function InquiryDetailPage() {
                   ? `Гість указав конкретний номер: ${inquiry.unitName ?? 'обраний номер'}.`
                   : 'Гість обрав категорію або побажання. Конкретний номер ще не призначено.'}
               </p>
-              <p className="text-sm">{availabilityNote(inquiry.requestedUnitAvailable)}. Вибір номера в запиті не блокує шахматку.</p>
+              <p className="text-sm">
+                {inquiry.selectedRoomId
+                  ? `Персонал обрав ${inquiry.selectedUnitName ?? 'конкретний номер'}.`
+                  : availabilityNote(inquiry.requestedUnitAvailable)}{' '}
+                Вибір номера в запиті не блокує шахматку.
+              </p>
               <div className="flex flex-wrap gap-2">
                 <Link className="text-sm underline-offset-4 hover:underline" to="/admin/calendar">
                   Відкрити шахматку
@@ -260,7 +279,7 @@ export function InquiryDetailPage() {
                   <option value="">Усі категорії</option>
                   {[...new Set((availability.data?.items ?? []).map((item) => item.roomTypeId))].map((roomTypeId) => (
                     <option key={roomTypeId} value={roomTypeId}>
-                      {roomTypeId === inquiry.roomTypeId ? inquiry.categoryName ?? 'Запитана категорія' : 'Інша категорія'}
+                      {categoryNameById.get(roomTypeId) ?? (roomTypeId === inquiry.roomTypeId ? inquiry.categoryName ?? 'Запитана категорія' : 'Категорія')}
                     </option>
                   ))}
                 </select>
@@ -277,7 +296,7 @@ export function InquiryDetailPage() {
                       <div>
                         <p className="text-sm font-medium">{item.name}</p>
                         <p className="text-xs text-muted-foreground">
-                          {item.kind === 'COTTAGE' ? 'Котедж' : 'Номер'} · до {item.maxGuests} дорослих ·{' '}
+                          {categoryNameById.get(item.roomTypeId) ?? (item.kind === 'COTTAGE' ? 'Котедж' : 'Номер')} · до {item.maxGuests} дорослих ·{' '}
                           {item.available ? 'вільний на ці дати' : 'зайнятий на ці дати'}
                         </p>
                       </div>
@@ -440,7 +459,9 @@ export function InquiryDetailPage() {
                     <span className="font-medium">{eventLabel(event.kind)}</span>
                     <span className="text-muted-foreground"> · {formatDateTimeKyiv(event.createdAt)}</span>
                     {event.changedFields.length > 0 ? (
-                      <div className="text-xs text-muted-foreground">Змінено: {event.changedFields.join(', ')}</div>
+                      <div className="text-xs text-muted-foreground">
+                        Змінено: {event.changedFields.map(inquiryFieldLabel).join(', ')}
+                      </div>
                     ) : null}
                   </li>
                 ))}
@@ -468,7 +489,7 @@ export function InquiryDetailPage() {
                     <p className="text-sm text-destructive">Поточна ціна відрізняється від пропозиції бота. Підтвердіть різницю перед бронюванням.</p>
                   ) : null}
                 </>
-              ) : (
+              ) : unitId ? null : (
                 <p className="text-sm text-muted-foreground">Оберіть номер, щоб порахувати актуальну ціну.</p>
               )}
               {quote.isError ? <p className="text-sm text-destructive">{errorMessage(quote.error)}</p> : null}
@@ -631,6 +652,32 @@ function eventLabel(kind: string) {
   if (kind === 'inquiry.services_updated') return 'Оновлено послуги'
   if (kind === 'inquiry.status_changed') return 'Змінено статус'
   return 'Подія запиту'
+}
+
+function inquiryFieldLabel(field: string) {
+  const labels: Record<string, string> = {
+    guestName: 'імʼя',
+    guestPhone: 'телефон',
+    guestEmail: 'email',
+    checkin: 'заїзд',
+    checkout: 'виїзд',
+    adults: 'дорослі',
+    children: 'діти',
+    childAges: 'вік дітей',
+    unitId: 'номер гостя',
+    selectedRoomId: 'обраний номер',
+    roomTypeId: 'категорія',
+    comment: 'коментар',
+    staffNotes: 'нотатки персоналу',
+    mealPreferences: 'харчування',
+    specialRequests: 'особливі побажання',
+    estimatedArrivalTime: 'час заїзду',
+    quotedPromoCode: 'промокод',
+    processingStartedAt: 'початок обробки',
+    requiresReview: 'перегляд',
+    services: 'послуги',
+  }
+  return labels[field] ?? 'дані запиту'
 }
 
 function emptyInquiry(): Inquiry {

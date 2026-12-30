@@ -66,5 +66,8 @@ assert(inquiriesPage.includes("'Не обрано'"), 'an inquiry without a room
 assert(inquiryDetail.includes('disabled={!unitId || reserve.isPending}'), 'reservation stays blocked without a room')
 assert(inquiryDetail.includes('Це запит, не бронювання'), 'the detail page does not present an inquiry as a booking')
 assert(inquiryDetail.includes('Вибір номера в запиті не блокує шахматку'), 'selecting a unit does not hold inventory')
+assert(inquiryDetail.includes('inquiryFieldLabel'), 'history labels stay in staff language')
 assert(inquiryDetail.includes('Діти не займають дорослу місткість номера'), 'children stay outside adult capacity')
+assert(inquiryDetail.includes('categoryNameById.get(roomTypeId)'), 'category filter shows catalog names')
+assert(!inquiryDetail.includes("'Інша категорія'"), 'category filter does not hide catalog names')
 console.log('PASS: inquiries stay out of booking analytics')
