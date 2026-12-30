@@ -42,8 +42,8 @@ const PERMISSION_AUDIT_LABELS: Record<string, string> = {
   'audit.export': 'Журнал дій: експорт',
   'reviews.read': 'Відгуки: перегляд',
   'reviews.moderate': 'Відгуки: модерація',
-  'reviews.invitations.read': 'Відгуки: перегляд запрошень',
-  'reviews.invitations.manage': 'Відгуки: керування запрошеннями',
+  'reviews.invitations.read': 'Відгуки: перегляд історії розсилок',
+  'reviews.invitations.manage': 'Відгуки: керування розсилками',
   'integrations.read': 'Інтеграції: перегляд',
   'integrations.sync': 'Інтеграції: синхронізація',
 }
