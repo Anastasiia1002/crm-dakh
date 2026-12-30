@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
@@ -63,6 +63,82 @@ function invitationStatusLabel(status: AdminInvitationStatus) {
   if (status === 'pending') return 'Очікує'
   if (status === 'expired') return 'Прострочено'
   return 'Прийнято'
+}
+
+function UsersSectionTabs({
+  tabs,
+  value,
+}: {
+  tabs: readonly UsersPageTab[]
+  value: UsersPageTab | null
+}) {
+  const listRef = useRef<HTMLDivElement>(null)
+  const [overflow, setOverflow] = useState({ left: false, right: false })
+
+  function updateOverflow() {
+    const list = listRef.current
+    if (!list) return
+    setOverflow({
+      left: list.scrollLeft > 2,
+      right: list.scrollLeft + list.clientWidth < list.scrollWidth - 2,
+    })
+  }
+
+  function revealActiveTab() {
+    const list = listRef.current
+    const active = list?.querySelector<HTMLElement>('[data-state="active"]')
+    active?.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+    updateOverflow()
+  }
+
+  useEffect(() => {
+    revealActiveTab()
+  }, [value, tabs])
+
+  useEffect(() => {
+    const list = listRef.current
+    if (!list) return
+    updateOverflow()
+    list.addEventListener('scroll', updateOverflow, { passive: true })
+    const observer = new ResizeObserver(updateOverflow)
+    observer.observe(list)
+    return () => {
+      list.removeEventListener('scroll', updateOverflow)
+      observer.disconnect()
+    }
+  }, [])
+
+  return (
+    <div className="relative min-w-0">
+      {overflow.left ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 z-10 w-7 bg-gradient-to-r from-background to-transparent"
+        />
+      ) : null}
+      {overflow.right ? (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 right-0 z-10 w-7 bg-gradient-to-l from-background to-transparent"
+        />
+      ) : null}
+      <TabsList
+        ref={listRef}
+        aria-label="Розділи користувачів"
+        className="max-w-full scroll-px-3"
+        onFocusCapture={revealActiveTab}
+      >
+        {tabs.map((item) => (
+          <TabsTrigger key={item} value={item} className="px-2.5 sm:px-3">
+            {USERS_PAGE_TAB_LABEL[item]}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {overflow.left || overflow.right ? (
+        <p className="sr-only">Гортайте розділи вбік, щоб побачити всі вкладки.</p>
+      ) : null}
+    </div>
+  )
 }
 
 const PAGE_SIZE = 20
@@ -225,18 +301,12 @@ export function UsersPage() {
   )
 
   return (
-    <Tabs value={tab} onValueChange={onTabChange} className="space-y-5">
+    <Tabs value={tab} onValueChange={onTabChange} className="space-y-4 sm:space-y-5">
       <PageHeader
         title="Користувачі"
         description="Ролі й запрошення цього готелю. Дії залежать від ваших прав."
       />
-      <TabsList className="max-w-full overflow-x-auto">
-        {allowedTabs.map((item) => (
-          <TabsTrigger key={item} value={item}>
-            {USERS_PAGE_TAB_LABEL[item]}
-          </TabsTrigger>
-        ))}
-      </TabsList>
+      <UsersSectionTabs tabs={allowedTabs} value={tab} />
       <TabsContent value="users">
       {tab === 'users' && users.isLoading && !users.data ? <LoadingState /> : null}
       {tab === 'users' && users.isError ? (

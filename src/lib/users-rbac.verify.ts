@@ -22,6 +22,7 @@ const matrix = readFileSync(new URL('../pages/users/RoleAccessPanel.tsx', import
 
 assert(router.includes("path: 'users/:userId/edit'"), 'editor route is registered')
 assert(users.includes('USERS_PAGE_TAB_LABEL'), 'existing users tabs stay in place')
+assert(users.includes('UsersSectionTabs'), 'users tabs keep the active section in view')
 assert(users.includes("requested === 'access' && canManageAccess && !roleAccess.isFetched"), 'roles tab URL waits for the role access query')
 assert(users.includes("tab === 'users' && key === 'page'"), 'users pagination stays in the list URL')
 assert(!users.includes('Редагувати користувача'), 'edit no longer opens a modal')
