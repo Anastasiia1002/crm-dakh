@@ -36,6 +36,7 @@ const ReviewImportPage = lazy(async () => ({ default: (await import('@/pages/rev
 const ReviewSettingsPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewSettingsPage')).ReviewSettingsPage }))
 const ChoiceStatusPage = lazy(async () => ({ default: (await import('@/pages/reviews/ChoiceStatusPage')).ChoiceStatusPage }))
 const UsersPage = lazy(async () => ({ default: (await import('@/pages/users/UsersPage')).UsersPage }))
+const UserEditorPage = lazy(async () => ({ default: (await import('@/pages/users/UserEditorPage')).UserEditorPage }))
 const AuditPage = lazy(async () => ({ default: (await import('@/pages/audit/AuditPage')).AuditPage }))
 const ProfilePage = lazy(async () => ({ default: (await import('@/pages/users/ProfilePage')).ProfilePage }))
 const NotFoundPage = lazy(async () => ({ default: (await import('@/pages/NotFoundPage')).NotFoundPage }))
@@ -125,6 +126,7 @@ export const router = createBrowserRouter(
           ],
         },
         { path: 'users', element: <UsersPage /> },
+        { path: 'users/:userId/edit', element: <UserEditorPage /> },
         { path: 'audit', element: <AuditPage /> },
         { path: 'profile', element: <ProfilePage /> },
         { path: '*', element: <NotFoundPage /> },

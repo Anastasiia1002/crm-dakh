@@ -12,6 +12,7 @@ const loaders: Record<string, () => Promise<unknown>> = {
   '/admin/reviews': () => import('@/pages/reviews/ReviewsOverviewPage'),
   '/admin/reviews/settings': () => import('@/pages/reviews/ReviewSettingsPage'),
   '/admin/users': () => import('@/pages/users/UsersPage'),
+  '/admin/users/edit': () => import('@/pages/users/UserEditorPage'),
   '/admin/analytics': () => import('@/pages/analytics/AnalyticsPage'),
 }
 
