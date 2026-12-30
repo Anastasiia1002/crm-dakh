@@ -849,6 +849,7 @@ export type HotelSettings = {
   email: string | null
   contactInboxEmail: string | null
   phone: string | null
+  phoneSecondary?: string | null
   address: string | null
   city: string | null
   country: string | null
@@ -856,6 +857,12 @@ export type HotelSettings = {
   timezone: string
   checkInTime: string | null
   checkOutTime: string | null
+  receptionHours?: string | null
+  instagramUrl?: string | null
+  facebookUrl?: string | null
+  telegramUrl?: string | null
+  viberUrl?: string | null
+  whatsappUrl?: string | null
   createdAt: string
   updatedAt: string
 }
@@ -867,6 +874,7 @@ export type HotelSettingsUpdate = {
   email?: string | null
   contactInboxEmail?: string
   phone?: string | null
+  phoneSecondary?: string | null
   address?: string | null
   city?: string | null
   country?: string | null
@@ -874,6 +882,12 @@ export type HotelSettingsUpdate = {
   timezone?: string
   checkInTime?: string | null
   checkOutTime?: string | null
+  receptionHours?: string | null
+  instagramUrl?: string | null
+  facebookUrl?: string | null
+  telegramUrl?: string | null
+  viberUrl?: string | null
+  whatsappUrl?: string | null
 }
 
 export type HotelBookingSettings = {

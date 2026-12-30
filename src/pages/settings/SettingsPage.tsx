@@ -74,7 +74,14 @@ const hotelSchema = z.object({
     .min(1, 'Вкажіть електронну пошту')
     .max(320, 'Електронна пошта задовга')
     .email('Вкажіть коректну електронну пошту'),
-  phone: z.string().max(40, 'Телефон задовгий'),
+  phone: z
+    .string()
+    .max(40, 'Телефон задовгий')
+    .refine((value) => value.trim() === '' || /^[+0-9()\-\s]{7,40}$/.test(value.trim()), 'Вкажіть коректний телефон'),
+  phoneSecondary: z
+    .string()
+    .max(40, 'Телефон задовгий')
+    .refine((value) => value.trim() === '' || /^[+0-9()\-\s]{7,40}$/.test(value.trim()), 'Вкажіть коректний телефон'),
   address: z.string().max(300, 'Адреса задовга'),
   city: z.string().max(120, 'Місто задовге'),
   country: z.string().max(120, 'Країна задовга'),
@@ -86,7 +93,26 @@ const hotelSchema = z.object({
   timezone: z.string().trim().min(1, 'Вкажіть часовий пояс').max(100, 'Часовий пояс задовгий'),
   checkInTime: timeField,
   checkOutTime: timeField,
+  receptionHours: z.string().max(200, 'Години роботи задовгі'),
+  instagramUrl: optionalPublicUrl(['https:']),
+  facebookUrl: optionalPublicUrl(['https:']),
+  telegramUrl: optionalPublicUrl(['https:']),
+  viberUrl: optionalPublicUrl(['https:', 'viber:']),
+  whatsappUrl: optionalPublicUrl(['https:']),
 })
+
+function optionalPublicUrl(protocols: readonly string[]) {
+  return z.string().max(300, 'Посилання задовге').refine((value) => {
+    const trimmed = value.trim()
+    if (!trimmed) return true
+    try {
+      const parsed = new URL(trimmed)
+      return protocols.includes(parsed.protocol) && !parsed.username && !parsed.password
+    } catch {
+      return false
+    }
+  }, 'Вкажіть безпечне публічне посилання')
+}
 
 const bookingSchema = z
   .object({
@@ -347,6 +373,7 @@ function HotelForm({
       email: hotel.email ?? '',
       contactInboxEmail: hotel.contactInboxEmail ?? '',
       phone: hotel.phone ?? '',
+      phoneSecondary: hotel.phoneSecondary ?? '',
       address: hotel.address ?? '',
       city: hotel.city ?? '',
       country: hotel.country ?? '',
@@ -354,6 +381,12 @@ function HotelForm({
       timezone: hotel.timezone,
       checkInTime: hotel.checkInTime ?? '',
       checkOutTime: hotel.checkOutTime ?? '',
+      receptionHours: hotel.receptionHours ?? '',
+      instagramUrl: hotel.instagramUrl ?? '',
+      facebookUrl: hotel.facebookUrl ?? '',
+      telegramUrl: hotel.telegramUrl ?? '',
+      viberUrl: hotel.viberUrl ?? '',
+      whatsappUrl: hotel.whatsappUrl ?? '',
     },
   })
 
@@ -365,7 +398,9 @@ function HotelForm({
   return (
     <section className="rounded-md border border-border bg-surface px-4 py-4">
       <SectionHeading title="Готель" />
-      <p className="mb-4 text-sm text-muted-foreground">Контакти готелю, адреса та години заїзду. Валюта лише UAH.</p>
+      <p className="mb-4 text-sm text-muted-foreground">
+        Публічні контакти сайту, години проживання та внутрішній ящик форми. Валюта лише UAH.
+      </p>
       <form
         className="grid gap-4 sm:grid-cols-2"
         onSubmit={form.handleSubmit(async (values) => {
@@ -396,14 +431,34 @@ function HotelForm({
             <Textarea disabled={!canEdit} {...form.register('description')} />
           </Field>
         </div>
-        <Field label="Електронна пошта" error={form.formState.errors.email?.message}>
-          <Input type="email" autoComplete="email" disabled={!canEdit} {...form.register('email')} />
-        </Field>
         <div className="sm:col-span-2">
           <h3 className="font-serif text-lg font-medium">Контактна інформація</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Ці дані бачать гості на сайті. Порожні необов’язкові поля не показуються.</p>
+        </div>
+        <Field label="Публічна електронна пошта" error={form.formState.errors.email?.message}>
+          <Input type="email" autoComplete="email" placeholder="hello@dakh.ua" disabled={!canEdit} {...form.register('email')} />
+        </Field>
+        <Field label="Основний телефон" error={form.formState.errors.phone?.message}>
+          <Input inputMode="tel" placeholder="+38 (095) 000-00-00" disabled={!canEdit} {...form.register('phone')} />
+        </Field>
+        <Field label="Додатковий телефон" error={form.formState.errors.phoneSecondary?.message}>
+          <Input inputMode="tel" placeholder="+38 (096) 000-00-00" disabled={!canEdit} {...form.register('phoneSecondary')} />
+        </Field>
+        <div className="sm:col-span-2">
+          <Field label="Адреса" error={form.formState.errors.address?.message}>
+            <Input placeholder="вул. Солонецька, 2-И, с. Мигове" disabled={!canEdit} {...form.register('address')} />
+          </Field>
+        </div>
+        <Field label="Місто" error={form.formState.errors.city?.message}>
+          <Input disabled={!canEdit} {...form.register('city')} />
+        </Field>
+        <Field label="Країна" error={form.formState.errors.country?.message}>
+          <Input disabled={!canEdit} {...form.register('country')} />
+        </Field>
+        <div className="sm:col-span-2">
           <Field
             label="Email для звернень із сайту"
-            hint="На цю адресу надходитимуть повідомлення, які гості надсилають через контактну форму сайту DAKH."
+            hint="На цю адресу надходитимуть повідомлення, які гості надсилають через контактну форму сайту DAKH. Це внутрішній ящик, його не показують гостям."
             error={form.formState.errors.contactInboxEmail?.message}
           >
             <Input
@@ -415,19 +470,37 @@ function HotelForm({
             />
           </Field>
         </div>
-        <Field label="Телефон" error={form.formState.errors.phone?.message}>
-          <Input disabled={!canEdit} {...form.register('phone')} />
+        <div className="sm:col-span-2">
+          <h3 className="font-serif text-lg font-medium">Години роботи та проживання</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Години рецепції окремі від годин ресторану.</p>
+        </div>
+        <Field label="Години роботи рецепції" error={form.formState.errors.receptionHours?.message}>
+          <Input placeholder="08:00–22:00" disabled={!canEdit} {...form.register('receptionHours')} />
+        </Field>
+        <Field label="Час заїзду" error={form.formState.errors.checkInTime?.message}>
+          <Input type="time" disabled={!canEdit} {...form.register('checkInTime')} />
+        </Field>
+        <Field label="Час виїзду" error={form.formState.errors.checkOutTime?.message}>
+          <Input type="time" disabled={!canEdit} {...form.register('checkOutTime')} />
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Адреса" error={form.formState.errors.address?.message}>
-            <Input disabled={!canEdit} {...form.register('address')} />
-          </Field>
+          <h3 className="font-serif text-lg font-medium">Соціальні мережі та месенджери</h3>
+          <p className="mt-1 text-sm text-muted-foreground">Порожнє поле прибирає канал із сайту. Дозволені лише безпечні публічні посилання.</p>
         </div>
-        <Field label="Місто" error={form.formState.errors.city?.message}>
-          <Input disabled={!canEdit} {...form.register('city')} />
+        <Field label="Instagram" error={form.formState.errors.instagramUrl?.message}>
+          <Input placeholder="https://www.instagram.com/…" disabled={!canEdit} {...form.register('instagramUrl')} />
         </Field>
-        <Field label="Країна" error={form.formState.errors.country?.message}>
-          <Input disabled={!canEdit} {...form.register('country')} />
+        <Field label="Facebook" error={form.formState.errors.facebookUrl?.message}>
+          <Input placeholder="https://www.facebook.com/…" disabled={!canEdit} {...form.register('facebookUrl')} />
+        </Field>
+        <Field label="Telegram" error={form.formState.errors.telegramUrl?.message}>
+          <Input placeholder="https://t.me/…" disabled={!canEdit} {...form.register('telegramUrl')} />
+        </Field>
+        <Field label="Viber" error={form.formState.errors.viberUrl?.message}>
+          <Input placeholder="viber://chat?number=…" disabled={!canEdit} {...form.register('viberUrl')} />
+        </Field>
+        <Field label="WhatsApp" error={form.formState.errors.whatsappUrl?.message}>
+          <Input placeholder="https://wa.me/…" disabled={!canEdit} {...form.register('whatsappUrl')} />
         </Field>
         <Field
           label="Валюта"
@@ -437,12 +510,6 @@ function HotelForm({
         </Field>
         <Field label="Часовий пояс" error={form.formState.errors.timezone?.message}>
           <Input disabled={!canEdit} {...form.register('timezone')} />
-        </Field>
-        <Field label="Час заїзду" error={form.formState.errors.checkInTime?.message}>
-          <Input type="time" disabled={!canEdit} {...form.register('checkInTime')} />
-        </Field>
-        <Field label="Час виїзду" error={form.formState.errors.checkOutTime?.message}>
-          <Input type="time" disabled={!canEdit} {...form.register('checkOutTime')} />
         </Field>
         {canEdit ? (
           <div className="sm:col-span-2 flex items-center justify-between gap-3 border-t border-border pt-4">
@@ -625,12 +692,19 @@ function hotelPatch(current: HotelSettings, values: HotelFormValues): HotelSetti
     patch.contactInboxEmail = contactInboxEmail
   }
   assignText(patch, 'phone', current.phone, values.phone)
+  assignText(patch, 'phoneSecondary', current.phoneSecondary ?? null, values.phoneSecondary)
   assignText(patch, 'address', current.address, values.address)
   assignText(patch, 'city', current.city, values.city)
   assignText(patch, 'country', current.country, values.country)
   if (timezone !== current.timezone) patch.timezone = timezone
   assignTime(patch, 'checkInTime', current.checkInTime, values.checkInTime)
   assignTime(patch, 'checkOutTime', current.checkOutTime, values.checkOutTime)
+  assignText(patch, 'receptionHours', current.receptionHours ?? null, values.receptionHours)
+  assignText(patch, 'instagramUrl', current.instagramUrl ?? null, values.instagramUrl)
+  assignText(patch, 'facebookUrl', current.facebookUrl ?? null, values.facebookUrl)
+  assignText(patch, 'telegramUrl', current.telegramUrl ?? null, values.telegramUrl)
+  assignText(patch, 'viberUrl', current.viberUrl ?? null, values.viberUrl)
+  assignText(patch, 'whatsappUrl', current.whatsappUrl ?? null, values.whatsappUrl)
   return Object.keys(patch).length > 0 ? patch : null
 }
 
@@ -658,7 +732,20 @@ function bookingPatch(current: HotelBookingSettings, values: BookingFormValues):
 
 function assignText(
   patch: HotelSettingsUpdate,
-  field: 'description' | 'email' | 'phone' | 'address' | 'city' | 'country',
+  field:
+    | 'description'
+    | 'email'
+    | 'phone'
+    | 'phoneSecondary'
+    | 'address'
+    | 'city'
+    | 'country'
+    | 'receptionHours'
+    | 'instagramUrl'
+    | 'facebookUrl'
+    | 'telegramUrl'
+    | 'viberUrl'
+    | 'whatsappUrl',
   current: string | null,
   value: string,
 ) {
