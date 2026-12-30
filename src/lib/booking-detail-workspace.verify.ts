@@ -32,6 +32,9 @@ const page = readFileSync(new URL('../pages/bookings/BookingDetailPage.tsx', imp
 assert(page.includes('BookingStaySummary'), 'stay summary is on the workspace')
 assert(page.includes('BookingFinancePanel'), 'existing price block stays in the sidebar')
 assert(page.includes('BookingGuestPanel'), 'guest contacts stay on the workspace')
+assert(page.includes('useInquiryByBookingId'), 'converted Instagram bookings keep a path back to the inquiry')
+assert(page.includes('/admin/inquiries/${linkedInquiry.data.id}'), 'the inquiry link uses the stored inquiry id')
+assert(page.includes('Відкрити початковий запит Instagram'), 'staff see the original inquiry from the booking')
 assert(!page.includes('activity') && !page.includes('timeline'), 'no invented activity log')
 assert(page.includes('lg:grid-cols-[minmax(0,1.65fr)_minmax(16rem,0.9fr)]'), 'desktop uses a 65/35 workspace grid')
 

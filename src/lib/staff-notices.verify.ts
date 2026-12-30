@@ -39,6 +39,7 @@ assert.match(menu, /Не вдалося завантажити сповіщен�
 assert.match(menu, /role="alert"/)
 assert.match(menu, /aria-label=\{label\}/)
 assert.match(menu, /\/admin\/bookings\/\$\{item\.bookingId\}/)
+assert.match(menu, /\/admin\/inquiries\/\$\{item\.inquiryId\}/)
 assert.match(menu, /w-\[min\(20rem,calc\(100vw-1\.5rem\)\)\]/)
 assert.match(menu, /bookingStatusLabel/)
 assert.equal(menu.includes('confirmationToken'), false)

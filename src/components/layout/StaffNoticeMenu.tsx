@@ -158,7 +158,7 @@ export function StaffNoticePanel({
           ? visible.map((item) => (
               <div key={item.id} className="flex items-start bg-secondary">
                 <Link
-                  to={`/admin/bookings/${item.bookingId}`}
+                  to={item.inquiryId ? `/admin/inquiries/${item.inquiryId}` : `/admin/bookings/${item.bookingId}`}
                   data-notice-id={item.id}
                   data-unread="true"
                   className="block min-w-0 flex-1 rounded-sm px-3 py-2 font-medium outline-none hover:bg-surface-muted focus-visible:ring-2 focus-visible:ring-ring/50"
@@ -223,11 +223,13 @@ function NoticeCopy({ item }: { item: StaffNotice }) {
         <span className="shrink-0 text-xs font-normal text-muted-foreground">{noticeTimeLabel(item.createdAt)}</span>
       </span>
       <span className="mt-1 block text-xs font-normal break-words text-muted-foreground">
-        {adminBookingRef(item.bookingReference)}
+        {item.inquiryId ? 'Запит' : adminBookingRef(item.bookingReference)}
         {item.guestName ? ` · ${item.guestName}` : ''} · {formatDate(item.checkIn)} — {formatDate(item.checkOut)} ·{' '}
         {noticeGuests(item)}
       </span>
-      <span className="mt-1 block text-xs font-normal text-muted-foreground">{bookingStatusLabel[item.bookingStatus]}</span>
+      <span className="mt-1 block text-xs font-normal text-muted-foreground">
+        {item.bookingStatus ? bookingStatusLabel[item.bookingStatus] : 'Запит Instagram'}
+      </span>
     </span>
   )
 }

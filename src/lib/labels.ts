@@ -42,6 +42,22 @@ export const inquiryStatusLabel = {
   CLOSED: 'Закритий',
 } as const
 
+export const inquiryReadinessLabel = {
+  EXPLORING: 'Вивчає варіанти',
+  AWAITING_GUEST: 'Чекаємо відповідь гостя',
+  READY_TO_BOOK: 'Готовий бронювати',
+  NOT_INTERESTED: 'Не зацікавлений',
+  UNKNOWN: 'Не зазначено',
+} as const
+
+export const inquiryProcessingLabel = {
+  NEW: 'Новий запит',
+  IN_PROGRESS: 'В роботі',
+  REQUIRES_REVIEW: 'Оновлено гостем',
+  CONVERTED: 'Перетворено на бронювання',
+  CLOSED: 'Закрито без бронювання',
+} as const
+
 export const adminBookingSourceLabel: Record<AdminBookingSource, string> = {
   WEBSITE: 'Сайт',
   ADMIN: 'Адмінпанель',

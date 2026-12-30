@@ -965,8 +965,9 @@ export type NotificationItem = {
 
 export type StaffNotice = {
   id: string
-  title: 'Нове бронювання'
-  bookingId: string
+  title: string
+  bookingId: string | null
+  inquiryId?: string | null
   bookingReference: string
   guestName: string | null
   checkIn: string
@@ -974,7 +975,7 @@ export type StaffNotice = {
   guestCount: number
   adults: number | null
   children: number | null
-  bookingStatus: BookingStatus
+  bookingStatus: BookingStatus | null
   createdAt: string
   unread: boolean
 }
