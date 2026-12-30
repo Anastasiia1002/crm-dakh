@@ -11,7 +11,7 @@ import { QueryErrorState } from '@/components/ui/page-status'
 import { LoadingState } from '@/components/ui/states'
 import { ApiError } from '@/lib/api-error'
 import { errorMessage } from '@/lib/errors'
-import { hasPermission, type Permission } from '@/lib/permissions'
+import { hasPermission, isNonDelegablePermission, type Permission } from '@/lib/permissions'
 import { useAuth } from '@/hooks/useAuth'
 
 export function useRoleAccess(enabled: boolean) {
@@ -109,13 +109,26 @@ export function RoleAccessPanel({
 
   function canToggle(key: string) {
     if (!selected || !selected.editable || save.isPending) return false
+    if (isNonDelegablePermission(key)) return draft.includes(key)
     if (draft.includes(key)) return true
     return hasPermission(user, key as Permission)
   }
 
   function toggle(key: string, checked: boolean) {
+    if (checked && isNonDelegablePermission(key)) return
     if (!canToggle(key) && checked) return
     setDraft((current) => (checked ? [...current, key] : current.filter((item) => item !== key)))
+  }
+
+  function enableArea(area: { permissions: { key: string }[] }) {
+    setDraft((current) => {
+      const next = new Set(current)
+      for (const permission of area.permissions) {
+        if (isNonDelegablePermission(permission.key)) continue
+        if (hasPermission(user, permission.key as Permission)) next.add(permission.key)
+      }
+      return [...next]
+    })
   }
 
   function requestRole(nextRole: string) {
@@ -166,15 +179,7 @@ export function RoleAccessPanel({
                       type="button"
                       size="sm"
                       variant="outline"
-                      onClick={() => {
-                        setDraft((current) => {
-                          const next = new Set(current)
-                          for (const permission of area.permissions) {
-                            if (hasPermission(user, permission.key as Permission)) next.add(permission.key)
-                          }
-                          return [...next]
-                        })
-                      }}
+                      onClick={() => enableArea(area)}
                     >
                       Увімкнути модуль
                     </Button>
@@ -233,6 +238,9 @@ export function RoleAccessPanel({
                               />
                               <span>{checked ? 'Так' : 'Ні'}</span>
                               {dirty ? <span className="text-muted-foreground">змінено</span> : null}
+                              {isNonDelegablePermission(permission.key) ? (
+                                <span className="text-muted-foreground">не делегується</span>
+                              ) : null}
                             </label>
                           </td>
                         )
@@ -256,15 +264,7 @@ export function RoleAccessPanel({
                   type="button"
                   size="sm"
                   variant="outline"
-                  onClick={() => {
-                    setDraft((current) => {
-                      const next = new Set(current)
-                      for (const permission of area.permissions) {
-                        if (hasPermission(user, permission.key as Permission)) next.add(permission.key)
-                      }
-                      return [...next]
-                    })
-                  }}
+                  onClick={() => enableArea(area)}
                 >
                   Увімкнути модуль
                 </Button>
@@ -296,6 +296,7 @@ export function RoleAccessPanel({
                     <span className="break-words">
                       {permission.label}
                       {dirty ? ' · змінено' : ''}
+                      {isNonDelegablePermission(permission.key) ? ' · не делегується' : ''}
                     </span>
                   </li>
                 )

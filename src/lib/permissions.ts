@@ -131,6 +131,10 @@ export function roleOf(subject: AccessSubject): UserRole | undefined {
   return subject.role ?? undefined
 }
 
+export function isNonDelegablePermission(permission: string): boolean {
+  return permission === 'integrations.sync'
+}
+
 export function hasPermission(subject: AccessSubject, permission: Permission): boolean {
   if (!subject) return false
   if (typeof subject === 'object' && subject.permissions) {

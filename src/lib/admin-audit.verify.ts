@@ -5,7 +5,7 @@
 import { readFileSync } from 'node:fs'
 import { hasPermission } from './permissions'
 import { canExportAudit, canReadAudit } from './roles'
-import { auditActorRoleLabel, entityHref, isAuditUnavailable, parseAuditPage } from './admin-audit'
+import { auditActorRoleLabel, entityHref, formatAuditDetails, isAuditUnavailable, parseAuditPage } from './admin-audit'
 import { auditLegacyRedirectPath, parseUsersPageTab, usersPageTabsFor } from './users-page-tabs'
 import { ApiError } from './api-error'
 
@@ -26,6 +26,26 @@ assert(auditActorRoleLabel(null) === '—', 'missing audit role')
 assert(entityHref('Booking', 'book-1') === '/admin/bookings/book-1', 'booking entity link')
 assert(entityHref('Guest', 'g1') === '/admin/guests/g1', 'guest entity link')
 assert(entityHref('Hotel', 'h1') === null, 'hotel has no CRM detail route')
+assert(entityHref('AdminPermissionOverride', 'desk-a') === '/admin/users/desk-a/edit', 'override audit links to the employee editor')
+assert(
+  formatAuditDetails(
+    {
+      action: 'admin_user.permission_overrides_changed',
+      entityId: 'desk-a',
+      details: { targetAdminUserId: 'desk-a', role: 'RECEPTIONIST', added: 'reviews.read=allow', removed: '', changed: '' },
+    },
+    [{ id: 'desk-a', firstName: 'Олена', lastName: 'Ресепшен' }],
+  ).includes('Працівник: Олена Ресепшен'),
+  'override audit shows the affected employee when the staff list is available',
+)
+assert(
+  formatAuditDetails({
+    action: 'admin_user.role_permissions_changed',
+    entityId: 'hotel-1:MANAGER',
+    details: { role: 'MANAGER', added: 'reviews.moderate', removed: '' },
+  }).includes('Додано: Відгуки: модерація'),
+  'role permission audit uses Ukrainian permission labels',
+)
 
 assert(isAuditUnavailable(new ApiError('missing', 404)), '404 means undeployed audit API')
 assert(!isAuditUnavailable(new ApiError('denied', 403)), '403 is access denied, not undeployed')
@@ -89,6 +109,8 @@ assert(panel.includes('canExport'), 'owner-only export button')
 assert(panel.includes('Деталі'), 'keyboard-accessible details control')
 assert(panel.includes('aria-label={`Деталі: ${item.description}`}'), 'details button has accessible name')
 assert(panel.includes('auditActorRoleLabel'), 'audit uses receptionist-standardized role labels')
+assert(panel.includes('formatAuditDetails'), 'journal details show actor-safe permission changes')
+assert(panel.includes('AdminPermissionOverride'), 'override events can be filtered')
 assert(panel.includes('useSearchParams'), 'filters stay in the URL')
 assert(!panel.includes('Ресепшен'), 'audit page does not use Ресепшен')
 assert(!panel.includes('password'), 'page source does not mention passwords')

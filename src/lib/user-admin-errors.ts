@@ -6,7 +6,7 @@ export function userErrorMessage(error: unknown) {
   if (!(error instanceof ApiError)) return errorMessage(error)
   if (error.status === 403) {
     if (error.code === 'SELF_DEACTIVATION') return 'Не можна деактивувати власний обліковий запис'
-    return 'Недостатньо прав для цієї дії'
+    return error.message || 'Недостатньо прав для цієї дії'
   }
   if (error.status === 404) {
     if (error.code === 'INVITE_INVALID') return 'Запрошення недійсне або вже використане'

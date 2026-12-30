@@ -164,6 +164,7 @@ export function UserEditorPage() {
       if (nextActive !== item.active) patch.active = nextActive
     }
 
+    if (saving) return
     setSaving(true)
     let profileSaved = Object.keys(patch).length === 0
     let overridesSaved = !overridesDirty
@@ -189,13 +190,12 @@ export function UserEditorPage() {
     } catch (error) {
       await details.refetch()
       if (canManageRole) {
-        setChoices(null)
         await overrides.refetch()
+        await queryClient.invalidateQueries({ queryKey: ['role-access'] })
+        await queryClient.invalidateQueries({ queryKey: ['session'] })
       }
-      if (profileSaved && !overridesSaved) {
+      if (profileSaved && overridesDirty && !overridesSaved) {
         toast.error('Основну інформацію збережено, але індивідуальні доступи не оновлено. Перевірте права і спробуйте ще раз.')
-      } else if (!profileSaved && overridesSaved) {
-        toast.error('Індивідуальні доступи збережено, але основну інформацію не оновлено.')
       } else {
         toast.error(userErrorMessage(error))
       }
@@ -299,7 +299,6 @@ export function UserEditorPage() {
         {canManageRole ? (
           <EmployeeOverridesPanel
             adminUserId={item.id}
-            employeeName={`${item.firstName} ${item.lastName}`}
             selectedRole={selectedRole}
             open
             choices={choices}

@@ -21,7 +21,7 @@ import {
   type OverrideChoice,
 } from '@/lib/employee-overrides'
 import { errorMessage } from '@/lib/errors'
-import { hasPermission, type Permission } from '@/lib/permissions'
+import { hasPermission, isNonDelegablePermission, type Permission } from '@/lib/permissions'
 import { userRoleLabel } from '@/lib/labels'
 import { mapBackendRole, mapFrontendRole } from '@/lib/roles'
 import { useAuth } from '@/hooks/useAuth'
@@ -36,14 +36,12 @@ const CHOICES: { value: OverrideChoice; label: string }[] = [
 
 export function EmployeeOverridesPanel({
   adminUserId,
-  employeeName,
   selectedRole,
   open,
   choices,
   onChoicesChange,
 }: {
   adminUserId: string
-  employeeName: string
   selectedRole: UserRole
   open: boolean
   choices?: Record<string, OverrideChoice> | null
@@ -135,6 +133,7 @@ export function EmployeeOverridesPanel({
   }
 
   function canAllow(key: string, current: OverrideChoice) {
+    if (isNonDelegablePermission(key)) return current === 'allow'
     if (current === 'allow') return true
     if (adminUserId === user?.id) return false
     return hasPermission(user, key as Permission)
@@ -156,18 +155,13 @@ export function EmployeeOverridesPanel({
         Індивідуальні доступи
       </h2>
       <p className="text-sm text-muted-foreground">{EMPLOYEE_OVERRIDE_NOTE}</p>
-      <p className="text-sm">
-        Працівник: {employeeName}. Роль: {userRoleLabel[selectedRole]}.
-      </p>
       {roleChanged ? (
         <p className="text-sm text-muted-foreground">
           {inherited.followsSelection
             ? `Зміна ролі не прибирає індивідуальні винятки. Успадковані доступи показано для вибраної ролі «${userRoleLabel[selectedRole]}». Явні дозволи й заборони цього працівника зберігаються.`
             : 'Індивідуальні винятки зберігаються під час зміни ролі. Успадковані доступи вибраної ролі з’являться, коли список ролей буде доступний. Зараз показано призначену роль.'}
         </p>
-      ) : (
-        <p className="text-sm text-muted-foreground">Призначена роль: {access.data.roleLabel}.</p>
-      )}
+      ) : null}
       <p className="text-sm">
         Індивідуальних винятків: {exceptions}. Результат у кожному рядку — ефективний доступ цього працівника.
       </p>
@@ -233,6 +227,9 @@ export function EmployeeOverridesPanel({
                             <p className="text-sm text-muted-foreground">{roleAllows ? 'Роль дозволяє' : 'Роль не дає'}</p>
                             <p className="text-sm">{choice === 'inherit' ? 'Успадковано від ролі' : 'Індивідуальний виняток'}</p>
                             <p className="text-sm">{allowed ? 'Є доступ' : 'Немає доступу'}</p>
+                            {isNonDelegablePermission(permission.key) ? (
+                              <p className="text-sm text-muted-foreground">Синхронізацію Choice не можна делегувати іншому працівнику.</p>
+                            ) : null}
                             <div className="flex flex-wrap gap-2 pt-1">
                               {CHOICES.map((option) => {
                                 const blockedAllow = option.value === 'allow' && !canAllow(permission.key, choice)
