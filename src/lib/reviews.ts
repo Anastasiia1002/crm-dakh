@@ -509,9 +509,12 @@ export function invitationHistoryFiltersActive(filters: InvitationFilters) {
   return Boolean(filters.status || filters.reviewType || filters.scheduledFrom || filters.scheduledTo || filters.search)
 }
 
-export function invitationCanResend(item: { status: InvitationStatus; reviewId?: string | null }) {
+export function invitationCanResend(item: { status: InvitationStatus; reviewId?: string | null; recipientPresent?: boolean; skipReason?: string | null }) {
   if (item.reviewId) return false
-  return item.status !== 'COMPLETED' && item.status !== 'AMBIGUOUS' && item.status !== 'SENDING'
+  if (item.status === 'SKIPPED' && (item.skipReason === 'MISSING_EMAIL' || item.skipReason === 'REVIEW_EXISTS' || item.skipReason === 'COOLDOWN' || item.recipientPresent === false)) {
+    return false
+  }
+  return item.status === 'SENT' || item.status === 'FAILED' || item.status === 'EXPIRED' || item.status === 'SKIPPED'
 }
 
 export function invitationCanCancel(item: { status: InvitationStatus; reviewId?: string | null }) {
