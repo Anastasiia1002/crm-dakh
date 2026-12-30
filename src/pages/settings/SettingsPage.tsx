@@ -20,6 +20,7 @@ import { EmptyState, LoadingState, SectionHeading } from '@/components/ui/states
 import { Textarea } from '@/components/ui/textarea'
 import { useAuth } from '@/hooks/useAuth'
 import { EmailTemplatesPanel } from '@/pages/settings/EmailTemplatesPage'
+import { ChoiceIntegrationPanel } from '@/pages/settings/ChoiceIntegrationPanel'
 import {
   useAdminCancellationPolicies,
   useCreateAdminCancellationPolicy,
@@ -142,6 +143,10 @@ export function SettingsPage() {
   const [searchParams, setSearchParams] = useSearchParams()
   const requestedTab = searchParams.get('tab')
   const tab = parseSettingsTab(requestedTab)
+  useEffect(() => {
+    const active = document.querySelector('[aria-label="Розділи налаштувань"] [data-state="active"]')
+    if (active instanceof HTMLElement) active.scrollIntoView({ inline: 'nearest', block: 'nearest' })
+  }, [tab])
   const hotel = useHotelSettings({ enabled: canRead && (tab === 'general' || tab === 'integrations') })
   const booking = useHotelBookingSettings({ enabled: canRead && tab === 'booking' })
   const [policyPage, setPolicyPage] = useState(1)
@@ -276,25 +281,28 @@ export function SettingsPage() {
 
       {tab === 'email' ? <EmailTemplatesPanel embedded onDirtyChange={onEmailDirty} /> : null}
 
-      {tab === 'integrations' ? <section className="rounded-md border border-border bg-surface px-4 py-4">
-        {hotel.isLoading && !hotel.data ? <LoadingState /> : null}
-        {hotel.isError ? <LoadError onRetry={() => void hotel.refetch()} /> : null}
-        <h2 className="font-serif text-[1.4rem] font-medium">Оплата</h2>
-        <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
-          Онлайн-оплата ще не підключена. У бронюваннях уже є статус і спосіб оплати, тож платіжного провайдера можна
-          буде додати без зміни карток бронювання.
-        </p>
-        <dl className="mt-5 max-w-md text-sm">
-          <div className="flex justify-between border-b border-border py-3">
-            <dt className="text-muted-foreground">Валюта</dt>
-            <dd>{hotel.data?.currency ?? '—'}</dd>
-          </div>
-          <div className="flex justify-between border-b border-border py-3">
-            <dt className="text-muted-foreground">Онлайн-оплата</dt>
-            <dd>Не підключено</dd>
-          </div>
-        </dl>
-      </section> : null}
+      {tab === 'integrations' ? <div className="space-y-4">
+        <section className="rounded-md border border-border bg-surface px-4 py-4">
+          {hotel.isLoading && !hotel.data ? <LoadingState /> : null}
+          {hotel.isError ? <LoadError onRetry={() => void hotel.refetch()} /> : null}
+          <h2 className="font-serif text-[1.4rem] font-medium">Оплата</h2>
+          <p className="mt-1 max-w-xl text-sm leading-6 text-muted-foreground">
+            Онлайн-оплата ще не підключена. У бронюваннях уже є статус і спосіб оплати, тож платіжного провайдера можна
+            буде додати без зміни карток бронювання.
+          </p>
+          <dl className="mt-5 max-w-md text-sm">
+            <div className="flex justify-between border-b border-border py-3">
+              <dt className="text-muted-foreground">Валюта</dt>
+              <dd>{hotel.data?.currency ?? '—'}</dd>
+            </div>
+            <div className="flex justify-between border-b border-border py-3">
+              <dt className="text-muted-foreground">Онлайн-оплата</dt>
+              <dd>Не підключено</dd>
+            </div>
+          </dl>
+        </section>
+        <ChoiceIntegrationPanel />
+      </div> : null}
 
       <Dialog
         open={blocker.state === 'blocked'}

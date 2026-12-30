@@ -303,7 +303,7 @@ const pages = [
   '../pages/reviews/ReviewDetailPage.tsx',
   '../pages/reviews/ReviewInvitationsPage.tsx',
   '../pages/reviews/ReviewImportPage.tsx',
-  '../pages/reviews/ChoiceStatusPage.tsx',
+  '../pages/settings/ChoiceIntegrationPanel.tsx',
   '../pages/reviews/ReviewsLayout.tsx',
   '../pages/reviews/ReviewSettingsPage.tsx',
 ].map(source).join('\n')
@@ -318,6 +318,8 @@ assert.match(api, /\/api\/admin\/reviews\/historical\/preview/)
 assert.match(api, /\/api\/admin\/reviews\/historical\/commit/)
 assert.match(api, /\/api\/admin\/integrations\/choice\/status/)
 assert.match(api, /\/api\/admin\/integrations\/choice\/runs/)
+assert.match(api, /\/api\/admin\/integrations\/choice\/preview/)
+assert.match(api, /applyPlan: true/)
 assert.doesNotMatch(api, /\/deliver/)
 assert.match(api, /REVIEW_TYPE_REJECTED/)
 assert.doesNotMatch(api, /reviewType:/)
@@ -331,13 +333,17 @@ assert.match(pages, /Відхилити/)
 assert.match(pages, /Автоматично це запрошення не повторюється/)
 assert.match(pages, /відкликати не можна/)
 assert.doesNotMatch(pages, /dangerouslySetInnerHTML/)
-assert.doesNotMatch(source('../pages/reviews/ChoiceStatusPage.tsx'), /\/connect|beginChoice|integrations\.sync/)
+assert.match(source('../pages/settings/ChoiceIntegrationPanel.tsx'), /Перевірити зміни/)
+assert.match(source('../pages/settings/ChoiceIntegrationPanel.tsx'), /Застосувати зміни/)
+assert.doesNotMatch(source('../pages/settings/ChoiceIntegrationPanel.tsx'), /credentialSource|webhookIngestion|Джерело облікових даних/)
+assert.doesNotMatch(source('../pages/reviews/ReviewsLayout.tsx'), /\/admin\/reviews\/choice/)
 assert.match(source('../pages/reviews/ReviewImportPage.tsx'), /не об’єднує гостей/)
 assert.match(source('../pages/reviews/ReviewImportPage.tsx'), /не надсилає листів/)
 assert.match(source('../router/index.tsx'), /path: 'all\/:id'/)
 assert.match(source('../router/index.tsx'), /path: 'invitations'/)
 assert.match(source('../router/index.tsx'), /path: 'import'/)
 assert.match(source('../router/index.tsx'), /path: 'choice'/)
+assert.match(source('../router/index.tsx'), /\/admin\/settings\?tab=integrations/)
 assert.doesNotMatch(source('../router/index.tsx'), /reviews\/settings" replace/)
 assert.match(source('../router/nav.ts'), /to: '\/admin\/reviews', label: 'Відгуки'/)
 assert.match(source('../pages/guests/GuestPage.tsx'), /GuestReviewsSection/)

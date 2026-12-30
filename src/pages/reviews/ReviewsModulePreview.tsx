@@ -14,7 +14,7 @@ import {
   sampleReviewDetail,
   sampleReviewList,
 } from '@/lib/reviews.fixtures'
-import { ChoiceStatusPage } from '@/pages/reviews/ChoiceStatusPage'
+import { ChoiceIntegrationPanel } from '@/pages/settings/ChoiceIntegrationPanel'
 import { ReviewDetailPage } from '@/pages/reviews/ReviewDetailPage'
 import { ReviewImportPage } from '@/pages/reviews/ReviewImportPage'
 import { ReviewInvitationsPage } from '@/pages/reviews/ReviewInvitationsPage'
@@ -68,7 +68,7 @@ export function ReviewsModulePreview() {
           <GuestReviewsSection guestId="guest-demo" history={{ ...sampleGuestHistory, invitations: sampleInvitations.slice(0, 2) }} />
         </div>
       ) : null}
-      {screen === 'choice' ? <ChoiceStatusPage status={choiceNotConfigured} runs={sampleChoiceRuns} /> : null}
+      {screen === 'choice' ? <ChoiceIntegrationPanel status={choiceNotConfigured} runs={sampleChoiceRuns} /> : null}
     </div>
   )
 }

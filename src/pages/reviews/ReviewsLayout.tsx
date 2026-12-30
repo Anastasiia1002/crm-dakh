@@ -9,7 +9,6 @@ const sections = [
   { to: '/admin/reviews/invitations', label: 'Запрошення', permission: 'reviews.invitations.read' as const },
   { to: '/admin/reviews/import', label: 'Імпорт', permission: 'reviews.moderate' as const },
   { to: '/admin/reviews/settings', label: 'Налаштування', permission: 'reviews.read' as const },
-  { to: '/admin/reviews/choice', label: 'Choice', permission: 'integrations.read' as const },
 ]
 
 export function ReviewsLayout() {
