@@ -1,14 +1,14 @@
-import { lazy, Suspense, useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Navigate, createBrowserRouter, useLocation } from 'react-router-dom'
 import { useAuth } from '@/hooks/useAuth'
-import { ForgotPasswordPage } from '@/pages/auth/ForgotPasswordPage'
-import { InviteAcceptPage } from '@/pages/auth/InviteAcceptPage'
-import { LoginPage } from '@/pages/auth/LoginPage'
-import { ResetPasswordPage } from '@/pages/auth/ResetPasswordPage'
 import { RouteErrorPage } from '@/components/RouteErrorPage'
 import { AuthRestoreState, PageSkeleton } from '@/components/ui/page-status'
 import { consumeReturnPath, rememberReturnPath, SLOW_AUTH_MS } from '@/lib/session-policy'
 
+const LoginPage = lazy(async () => ({ default: (await import('@/pages/auth/LoginPage')).LoginPage }))
+const InviteAcceptPage = lazy(async () => ({ default: (await import('@/pages/auth/InviteAcceptPage')).InviteAcceptPage }))
+const ForgotPasswordPage = lazy(async () => ({ default: (await import('@/pages/auth/ForgotPasswordPage')).ForgotPasswordPage }))
+const ResetPasswordPage = lazy(async () => ({ default: (await import('@/pages/auth/ResetPasswordPage')).ResetPasswordPage }))
 const AdminLayout = lazy(async () => ({ default: (await import('@/layouts/AdminLayout')).AdminLayout }))
 const DashboardPage = lazy(async () => ({ default: (await import('@/pages/dashboard/DashboardPage')).DashboardPage }))
 const AnalyticsPage = lazy(async () => ({ default: (await import('@/pages/analytics/AnalyticsPage')).AnalyticsPage }))
@@ -79,15 +79,19 @@ function RequireAuth() {
 
 const basename = import.meta.env.BASE_URL.replace(/\/$/, '')
 
+function PublicPage({ children }: { children: ReactNode }) {
+  return <Suspense fallback={<PageSkeleton />}>{children}</Suspense>
+}
+
 export const router = createBrowserRouter(
   [
     {
       errorElement: <RouteErrorPage />,
       children: [
-    { path: '/login', element: <LoginPage /> },
-    { path: '/invite', element: <InviteAcceptPage /> },
-    { path: '/forgot-password', element: <ForgotPasswordPage /> },
-    { path: '/reset-password', element: <ResetPasswordPage /> },
+    { path: '/login', element: <PublicPage><LoginPage /></PublicPage> },
+    { path: '/invite', element: <PublicPage><InviteAcceptPage /></PublicPage> },
+    { path: '/forgot-password', element: <PublicPage><ForgotPasswordPage /></PublicPage> },
+    { path: '/reset-password', element: <PublicPage><ResetPasswordPage /></PublicPage> },
     {
       path: '/admin',
       element: <RequireAuth />,
