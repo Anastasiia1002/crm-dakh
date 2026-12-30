@@ -62,7 +62,7 @@ export const PUBLICATION_LABELS = {
 export const INVITATION_STATUS_LABELS = {
   SCHEDULED: 'Заплановано',
   SENDING: 'Надсилається',
-  SENT: 'Надіслано',
+  SENT: 'Прийнято до відправки',
   COMPLETED: 'Відгук отримано',
   EXPIRED: 'Термін минув',
   REVOKED: 'Відкликано',
@@ -438,6 +438,72 @@ export function invitationListSearch(filters: InvitationFilters, enriched: boole
 
 export function utcDayInstant(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00.000Z` : undefined
+}
+
+const KYIV_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+function kyivCalendarDay(instant: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Kyiv',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(instant)
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  const day = parts.find((part) => part.type === 'day')?.value
+  if (!year || !month || !day) return null
+  return `${year}-${month}-${day}`
+}
+
+/** UTC instant of 00:00 on a Europe/Kyiv calendar day. */
+export function kyivDayStartInstant(day: string) {
+  if (!KYIV_DAY.test(day)) return undefined
+  const [year, month, date] = day.split('-').map(Number)
+  let low = Date.UTC(year, month - 1, date) - 14 * 60 * 60 * 1000
+  let high = Date.UTC(year, month - 1, date) + 14 * 60 * 60 * 1000
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    const local = kyivCalendarDay(new Date(mid))
+    if (!local || local < day) low = mid + 1
+    else high = mid
+  }
+  return kyivCalendarDay(new Date(low)) === day ? new Date(low).toISOString() : undefined
+}
+
+function nextCalendarDay(day: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  const next = new Date(Date.UTC(year, month - 1, date + 1))
+  return next.toISOString().slice(0, 10)
+}
+
+/** Inclusive Kyiv start day and exclusive Kyiv end day, as UTC instants for the invitation list. */
+export function kyivScheduledRange(from: string, to: string) {
+  const scheduledFrom = from ? kyivDayStartInstant(from) : undefined
+  const scheduledTo = to ? kyivDayStartInstant(nextCalendarDay(to)) : undefined
+  return { scheduledFrom, scheduledTo }
+}
+
+export function invitationStatusLabel(item: { status: InvitationStatus; reviewId?: string | null }) {
+  if (item.status === 'COMPLETED' && !item.reviewId) return 'Завершено'
+  return INVITATION_STATUS_LABELS[item.status]
+}
+
+export function invitationStayReference(item: {
+  bookingId: string | null
+  restaurantOrderId: string | null
+  transaction: InvitationItem['transaction']
+}) {
+  if (item.transaction?.kind === 'RESTAURANT_ORDER' && item.transaction.reference) return item.transaction.reference
+  if (item.bookingId) {
+    const trimmed = item.bookingId.trim()
+    return trimmed.length <= 8 ? trimmed : trimmed.slice(0, 8)
+  }
+  return null
+}
+
+export function invitationHistoryFiltersActive(filters: InvitationFilters) {
+  return Boolean(filters.status || filters.reviewType || filters.scheduledFrom || filters.scheduledTo)
 }
 
 const GUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i

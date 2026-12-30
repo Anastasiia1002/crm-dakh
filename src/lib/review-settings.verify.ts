@@ -17,10 +17,12 @@ import {
   reviewSaveErrorMessage,
   reviewSaveIntent,
   reviewSettingsFormSchema,
+  hotelReviewAutomationDisabled,
   reviewStatusMessages,
 } from './review-settings.ts'
 
 const disabled = parseReviewSettings(disabledReviewSettings)
+assert.equal(hotelReviewAutomationDisabled(disabled), true)
 assert.equal(disabled.contract, 'owner')
 if (disabled.contract === 'owner') {
   assert.equal(disabled.preference.hotelInvitesEnabled, false)

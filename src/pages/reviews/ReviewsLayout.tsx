@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 const sections = [
   { to: '/admin/reviews', label: 'Огляд', end: true, permission: 'reviews.read' as const },
   { to: '/admin/reviews/all', label: 'Усі відгуки', permission: 'reviews.read' as const },
-  { to: '/admin/reviews/invitations', label: 'Запрошення', permission: 'reviews.invitations.read' as const },
+  { to: '/admin/reviews/invitations', label: 'Історія розсилок', permission: 'reviews.invitations.read' as const },
   { to: '/admin/reviews/import', label: 'Імпорт', permission: 'reviews.moderate' as const },
   { to: '/admin/reviews/settings', label: 'Налаштування', permission: 'reviews.read' as const },
   { to: '/admin/reviews/choice', label: 'Choice', permission: 'integrations.read' as const },

@@ -8,11 +8,10 @@ import { formatDateTimeKyiv } from '@/lib/format'
 import { hasPermission } from '@/lib/permissions'
 import {
   CHANNEL_LABELS,
-  INVITATION_STATUS_LABELS,
   ORIGIN_LABELS,
   REVIEW_TYPE_LABELS,
-  SCHEDULING_ORIGIN_LABELS,
   criterionLabel,
+  invitationStatusLabel,
   type GuestReviewHistory,
   type GuestReviewItem,
 } from '@/lib/reviews'
@@ -80,17 +79,19 @@ export function GuestReviewsSection({ guestId, history }: { guestId: string; his
       {canReadInvitations && data?.invitationsVisible === false ? <p className="text-sm text-muted-foreground">Недостатньо прав, щоб переглянути запрошення цього гостя.</p> : null}
       {canReadInvitations && data?.invitationsVisible && data.invitations ? (
         <div className="space-y-2">
-          <h3 className="font-medium">Запрошення</h3>
-          {data.invitations.length === 0 ? <p className="text-sm text-muted-foreground">Запрошень немає.</p> : null}
+          <h3 className="font-medium">Історія розсилок</h3>
+          {data.invitations.length === 0 ? <p className="text-sm text-muted-foreground">Історія розсилок поки порожня</p> : null}
           <ul className="space-y-2 text-sm">
             {data.invitations.map((item) => (
               <li key={item.id} className="rounded-md border border-border px-3 py-2">
                 <p>
-                  {INVITATION_STATUS_LABELS[item.status]} · {item.schedulingOrigin ? SCHEDULING_ORIGIN_LABELS[item.schedulingOrigin] : 'Походження невідоме'}
+                  {invitationStatusLabel(item)}
                   {item.channel ? ` · ${CHANNEL_LABELS[item.channel] ?? item.channel}` : ''}
                 </p>
-                <p className="text-muted-foreground">Заплановано {item.scheduledForKyiv}{item.sentAt ? ` · надіслано ${formatDateTimeKyiv(item.sentAt)}` : ''}</p>
-                {item.failureReason ? <p>Причина: {item.failureReason}</p> : null}
+                <p className="text-muted-foreground">
+                  Заплановано {formatDateTimeKyiv(item.scheduledFor)}
+                  {item.sentAt ? ` · надіслано ${formatDateTimeKyiv(item.sentAt)}` : ''}
+                </p>
               </li>
             ))}
           </ul>

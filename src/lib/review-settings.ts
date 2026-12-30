@@ -182,6 +182,12 @@ export function formatActivation(iso: string | null): string | null {
   }).format(date)
 }
 
+export function hotelReviewAutomationDisabled(settings: ParsedReviewSettings | undefined) {
+  if (!settings || settings.contract === 'unsupported') return null
+  if (settings.contract === 'legacy') return !settings.hotelInvitesEnabled
+  return !settings.effective.hotelScheduling
+}
+
 export function reviewSaveErrorMessage(error: unknown): string {
   if (error instanceof ApiError) {
     if (error.status === 401) return 'Сесія недійсна. Увійдіть знову.'
