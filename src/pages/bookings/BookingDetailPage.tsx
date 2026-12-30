@@ -22,7 +22,7 @@ import { useAuth } from '@/hooks/useAuth'
 import {
   adminBookingRef,
   adminBookingStatusActions,
-  adminGuestName,
+  adminGuestHeading,
   adminRoomsLabel,
   canEditAdminBookingCommercial,
   canEditAdminBookingProfile,
@@ -189,8 +189,8 @@ export function BookingDetailPage() {
                 Прострочений резерв не підтверджується. Потрібна нова перевірка наявності і нове бронювання.
               </p>
             ) : null}
-            <h1 className="font-serif text-2xl leading-tight font-medium md:text-[1.75rem]">
-              {adminGuestName(booking.guest)}
+            <h1 className="min-w-0 font-serif text-2xl leading-tight font-medium break-words md:text-[1.75rem]">
+              {adminGuestHeading(booking.guest)}
             </h1>
           </div>
           <BookingDetailActions
