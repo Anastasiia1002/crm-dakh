@@ -34,7 +34,6 @@ const ReviewDetailPage = lazy(async () => ({ default: (await import('@/pages/rev
 const ReviewInvitationsPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewInvitationsPage')).ReviewInvitationsPage }))
 const ReviewImportPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewImportPage')).ReviewImportPage }))
 const ReviewSettingsPage = lazy(async () => ({ default: (await import('@/pages/reviews/ReviewSettingsPage')).ReviewSettingsPage }))
-const ChoiceStatusPage = lazy(async () => ({ default: (await import('@/pages/reviews/ChoiceStatusPage')).ChoiceStatusPage }))
 const UsersPage = lazy(async () => ({ default: (await import('@/pages/users/UsersPage')).UsersPage }))
 const AuditPage = lazy(async () => ({ default: (await import('@/pages/audit/AuditPage')).AuditPage }))
 const ProfilePage = lazy(async () => ({ default: (await import('@/pages/users/ProfilePage')).ProfilePage }))
@@ -121,7 +120,7 @@ export const router = createBrowserRouter(
             { path: 'invitations', element: <ReviewInvitationsPage /> },
             { path: 'import', element: <ReviewImportPage /> },
             { path: 'settings', element: <ReviewSettingsPage /> },
-            { path: 'choice', element: <ChoiceStatusPage /> },
+            { path: 'choice', element: <Navigate to="/admin/settings?tab=integrations" replace /> },
           ],
         },
         { path: 'users', element: <UsersPage /> },

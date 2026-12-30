@@ -363,6 +363,11 @@ export type ChoiceStatus = {
   lastErrorCode: string | null
   lastSyncAt: string | null
   webhookIngestion: string
+  summary?: {
+    linkedCustomers: number
+    importedReviews: number
+    identityConflicts: number
+  }
 }
 
 export type ChoiceRun = {
@@ -669,6 +674,17 @@ export function parseChoiceStatus(body: unknown): ChoiceStatus | null {
     lastErrorCode: body.lastErrorCode === null || typeof body.lastErrorCode === 'string' ? body.lastErrorCode : null,
     lastSyncAt: body.lastSyncAt === null || typeof body.lastSyncAt === 'string' ? body.lastSyncAt : null,
     webhookIngestion: body.webhookIngestion,
+    summary: parseChoiceSummary(body.summary),
+  }
+}
+
+function parseChoiceSummary(value: unknown): ChoiceStatus['summary'] {
+  if (!isRecord(value)) return undefined
+  if (!isInt(value.linkedCustomers) || !isInt(value.importedReviews) || !isInt(value.identityConflicts)) return undefined
+  return {
+    linkedCustomers: value.linkedCustomers,
+    importedReviews: value.importedReviews,
+    identityConflicts: value.identityConflicts,
   }
 }
 

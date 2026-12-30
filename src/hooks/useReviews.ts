@@ -4,8 +4,10 @@ import {
   cancelReviewInvitation,
   commitHistoricalFile,
   createReviewInvitation,
+  applyChoiceChanges,
   getChoiceRuns,
   getChoiceStatus,
+  previewChoiceChanges,
   getGuestReviews,
   getReview,
   getReviewAnalytics,
@@ -99,6 +101,27 @@ export function useChoiceRuns(enabled = true) {
     queryFn: ({ signal }) => getChoiceRuns(signal),
     enabled,
     staleTime: OPERATIONAL_STALE_TIME,
+  })
+}
+
+export function usePreviewChoiceChanges() {
+  return useMutation({
+    mutationFn: (continuation?: { customerOffset: number | null; feedbackOffset: number | null } | null) =>
+      previewChoiceChanges(continuation),
+  })
+}
+
+export function useApplyChoiceChanges() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (input: { planDigest: string; expiresAt: string }) => {
+      await applyChoiceChanges(input.planDigest, input.expiresAt)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['choice-status'] })
+      void queryClient.invalidateQueries({ queryKey: ['choice-runs'] })
+      toast.success('Зміни ChoiceQR застосовано')
+    },
   })
 }
 

@@ -155,3 +155,31 @@ export async function getChoiceStatus(signal?: AbortSignal) {
 export async function getChoiceRuns(signal?: AbortSignal) {
   return contract(parseChoiceRuns(await apiRequest<unknown>('/api/admin/integrations/choice/runs', { signal })), 'Сервер повернув невідому історію синхронізації Choice.')
 }
+
+export async function previewChoiceChanges(continuation?: { customerOffset: number | null; feedbackOffset: number | null } | null) {
+  const { parseChoiceIncrementalPreview } = await import('@/lib/choice-preview')
+  return contract(
+    parseChoiceIncrementalPreview(
+      await apiRequest<unknown>('/api/admin/integrations/choice/preview', {
+        method: 'POST',
+        body: continuation
+          ? {
+              incremental: true,
+              customersDone: continuation.customerOffset === null,
+              feedbackDone: continuation.feedbackOffset === null,
+              customerOffset: continuation.customerOffset ?? undefined,
+              feedbackOffset: continuation.feedbackOffset ?? undefined,
+            }
+          : { incremental: true },
+      }),
+    ),
+    'Сервер повернув невідомий результат перевірки змін ChoiceQR.',
+  )
+}
+
+export async function applyChoiceChanges(planDigest: string, expiresAt: string) {
+  return apiRequest<unknown>('/api/admin/integrations/choice/sync', {
+    method: 'POST',
+    body: { resource: 'CUSTOMERS', confirm: true, planDigest, expiresAt, applyPlan: true },
+  })
+}
