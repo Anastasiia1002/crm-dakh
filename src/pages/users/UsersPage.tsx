@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { toast } from 'sonner'
 import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
@@ -27,17 +27,15 @@ import {
   useCreateAdminUser,
   useInviteAdminUser,
   useRevokeAdminSessions,
-  useUpdateAdminUser,
   useUsers,
 } from '@/hooks/useHotel'
-import { ApiError } from '@/lib/api-error'
-import { errorMessage } from '@/lib/errors'
-import { invitationAcceptedMessage, invitationEmailFailureMessage } from '@/lib/invite-email-delivery'
+import { invitationAcceptedMessage } from '@/lib/invite-email-delivery'
+import { applyUserFieldErrors, userErrorMessage } from '@/lib/user-admin-errors'
+import { userEditorPath, usersListPage } from '@/lib/users-list-query'
 import { formatDateTime } from '@/lib/format'
 import { staffInviteRoleLabel, userRoleLabel } from '@/lib/labels'
 import {
   canAccessUsersManagement,
-  canChangeAdminRoleOrActive,
   canCreateAdminUsers,
   canDeactivateUsers,
   canInviteAdminUsers,
@@ -58,7 +56,6 @@ import {
 } from '@/lib/users-page-tabs'
 import { getAdminUser } from '@/api/users'
 import { hasPermission } from '@/lib/permissions'
-import { EmployeeOverridesPanel } from './EmployeeOverridesPanel'
 import { RoleAccessPanel, useRoleAccess } from './RoleAccessPanel'
 import type { AdminInvitation, AdminInvitationStatus, AdminUser, UserRole } from '@/types'
 
@@ -116,7 +113,7 @@ export function UsersPage() {
   const roleAccess = useRoleAccess(canManageAccess)
   const allowedTabs = roleAccess.isSuccess ? ([...usersPageTabsFor(user), 'access'] as const) : usersPageTabsFor(user)
   const tab = parseUsersPageTab(searchParams.get('tab'), allowedTabs)
-  const [page, setPage] = useState(1)
+  const page = usersListPage(searchParams.get('page'))
   const [editing, setEditing] = useState<AdminUser | 'new' | null>(null)
   const [inviting, setInviting] = useState(false)
   const [passwordUser, setPasswordUser] = useState<AdminUser | null>(null)
@@ -125,6 +122,8 @@ export function UsersPage() {
   const [revokePending, setRevokePending] = useState(false)
   const [resending, setResending] = useState<AdminInvitation | null>(null)
   const [inviteStatus, setInviteStatus] = useState<AdminInvitationStatus | 'all'>('all')
+  const [roleAccessDirty, setRoleAccessDirty] = useState(false)
+  const [pendingTab, setPendingTab] = useState<UsersPageTab | null>(null)
   const users = useUsers({ page, limit: PAGE_SIZE }, { enabled: canAccess && tab === 'users' })
   const invitations = useAdminInvitations(canAccess && tab === 'invitations')
   const revoke = useRevokeAdminSessions()
@@ -133,14 +132,23 @@ export function UsersPage() {
   useEffect(() => {
     if (!tab) return
     const requested = searchParams.get('tab')
-    if (requested === tab && (tab === 'audit' || !AUDIT_SEARCH_KEYS.some((key) => searchParams.has(key)))) return
+    if (requested === 'access' && canManageAccess && !roleAccess.isFetched) return
+    if (requested === tab && (tab === 'audit' || !AUDIT_SEARCH_KEYS.some((key) => key !== 'page' && searchParams.has(key)))) {
+      if (tab === 'users' || tab === 'audit' || !searchParams.has('page')) return
+    }
     const next = new URLSearchParams(searchParams)
     next.set('tab', tab)
-    if (tab !== 'audit') stripAuditSearchParams(next)
+    if (tab !== 'audit') {
+      for (const key of AUDIT_SEARCH_KEYS) {
+        if (tab === 'users' && key === 'page') continue
+        next.delete(key)
+      }
+    }
+    if (tab !== 'users' && tab !== 'audit') next.delete('page')
     const current = searchParams.toString()
     const updated = next.toString()
     if (current !== updated) setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams, tab])
+  }, [canManageAccess, roleAccess.isFetched, searchParams, setSearchParams, tab])
 
   if (!tab) {
     return (
@@ -176,7 +184,15 @@ export function UsersPage() {
       toast.error('Недостатньо прав для цієї дії')
       return
     }
-    setEditing(item)
+    navigate(userEditorPath(item.id, searchParams))
+  }
+
+  function setPage(nextPage: number) {
+    const next = new URLSearchParams(searchParams)
+    next.set('tab', 'users')
+    if (nextPage <= 1) next.delete('page')
+    else next.set('page', String(nextPage))
+    setSearchParams(next)
   }
 
   function openPassword(item: AdminUser) {
@@ -187,13 +203,21 @@ export function UsersPage() {
     setPasswordUser(item)
   }
 
-  function onTabChange(value: string) {
-    const nextTab = value as UsersPageTab
-    if (!allowedTabs.includes(nextTab)) return
+  function applyTab(nextTab: UsersPageTab) {
     const next = new URLSearchParams(searchParams)
     next.set('tab', nextTab)
     if (nextTab !== 'audit') stripAuditSearchParams(next)
     setSearchParams(next)
+  }
+
+  function onTabChange(value: string) {
+    const nextTab = value as UsersPageTab
+    if (!allowedTabs.includes(nextTab)) return
+    if (tab === 'access' && roleAccessDirty && nextTab !== 'access') {
+      setPendingTab(nextTab)
+      return
+    }
+    applyTab(nextTab)
   }
 
   const invitationItems = (invitations.data ?? []).filter(
@@ -257,7 +281,13 @@ export function UsersPage() {
                 {items.map((item) => (
                   <TableRow key={item.id}>
                     <TableCell>
-                      {item.firstName} {item.lastName}
+                      {canManageAdminAccount(user, item) ? (
+                        <Link className="font-medium text-primary underline-offset-4 hover:underline" to={userEditorPath(item.id, searchParams)}>
+                          {item.firstName} {item.lastName}
+                        </Link>
+                      ) : (
+                        `${item.firstName} ${item.lastName}`
+                      )}
                     </TableCell>
                     <TableCell className="max-w-[14rem] truncate">{item.email}</TableCell>
                     <TableCell>{userRoleLabel[item.role]}</TableCell>
@@ -289,7 +319,15 @@ export function UsersPage() {
               {items.map((item) => (
                 <MobileCard key={item.id}>
                   <MobileCardHeader
-                    title={`${item.firstName} ${item.lastName}`.trim()}
+                    title={
+                      canManageAdminAccount(user, item) ? (
+                        <Link className="text-primary underline-offset-4 hover:underline" to={userEditorPath(item.id, searchParams)}>
+                          {`${item.firstName} ${item.lastName}`.trim()}
+                        </Link>
+                      ) : (
+                        `${item.firstName} ${item.lastName}`.trim()
+                      )
+                    }
                     actions={
                       <UserRowActions
                         item={item}
@@ -453,6 +491,7 @@ export function UsersPage() {
             isLoading={roleAccess.isLoading}
             error={roleAccess.error}
             onRetry={() => void roleAccess.refetch()}
+            onDirtyChange={setRoleAccessDirty}
           />
         ) : null}
       </TabsContent>
@@ -494,12 +533,7 @@ export function UsersPage() {
         }}
       />
 
-      <UserDialog
-        open={editing !== null}
-        item={editing && editing !== 'new' ? editing : undefined}
-        mode={editing === 'new' ? 'create' : 'edit'}
-        onOpenChange={(open) => !open && setEditing(null)}
-      />
+      <UserDialog open={editing === 'new'} onOpenChange={(open) => !open && setEditing(null)} />
 
       <PasswordDialog
         open={passwordUser !== null}
@@ -507,6 +541,21 @@ export function UsersPage() {
         onOpenChange={(open) => !open && setPasswordUser(null)}
       />
 
+      <ConfirmDialog
+        open={pendingTab !== null}
+        title="Залишити незбережені зміни?"
+        description="Незбережені доступи ролі буде скинуто, якщо перейти до іншої вкладки."
+        confirmLabel="Перейти без збереження"
+        destructive
+        onOpenChange={(open) => {
+          if (!open) setPendingTab(null)
+        }}
+        onConfirm={() => {
+          if (pendingTab) applyTab(pendingTab)
+          setPendingTab(null)
+          setRoleAccessDirty(false)
+        }}
+      />
       <ConfirmDialog
         open={revokeUser !== null}
         title="Завершити сесії"
@@ -708,20 +757,8 @@ function InviteAdminDialog({ open, onOpenChange }: { open: boolean; onOpenChange
   )
 }
 
-function UserDialog({
-  open,
-  item,
-  mode,
-  onOpenChange,
-}: {
-  open: boolean
-  item?: AdminUser
-  mode: 'create' | 'edit'
-  onOpenChange: (open: boolean) => void
-}) {
-  if (mode === 'create') return <CreateUserDialog open={open} onOpenChange={onOpenChange} />
-  if (!item) return null
-  return <EditUserDialog open={open} item={item} onOpenChange={onOpenChange} />
+function UserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
+  return <CreateUserDialog open={open} onOpenChange={onOpenChange} />
 }
 
 function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
@@ -806,143 +843,6 @@ function CreateUserDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
             </Button>
           </DialogFooter>
         </form>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-function EditUserDialog({
-  open,
-  item,
-  onOpenChange,
-}: {
-  open: boolean
-  item: AdminUser
-  onOpenChange: (open: boolean) => void
-}) {
-  const { user } = useAuth()
-  const update = useUpdateAdminUser()
-  const canManageRole = canChangeAdminRoleOrActive(user)
-  const canToggleActive = canDeactivateUsers(user) && canManageAdminAccount(user, item)
-  const canManage = canManageAdminAccount(user, item)
-  const canEditProfile = canUpdateAdminUsers(user) && canManage
-  const isSelf = Boolean(user && item.id === user.id)
-  const form = useForm<z.infer<typeof profileSchema>>({
-    resolver: zodResolver(profileSchema),
-    values: {
-      firstName: item.firstName,
-      lastName: item.lastName,
-      email: item.email,
-      role: item.role,
-      active: item.active === false ? 'no' : 'yes',
-    },
-  })
-
-  return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={canManageRole ? 'max-w-3xl' : undefined}>
-        <DialogHeader>
-          <DialogTitle>Редагувати користувача</DialogTitle>
-        </DialogHeader>
-        <form
-          className="space-y-4"
-          onSubmit={form.handleSubmit(async (values) => {
-            if (!canManage || (!canEditProfile && !canManageRole && !canToggleActive)) {
-              toast.error('Недостатньо прав для цієї дії')
-              return
-            }
-            try {
-              const patch: {
-                firstName?: string
-                lastName?: string
-                email?: string
-                role?: UserRole
-                active?: boolean
-              } = {}
-              if (values.firstName !== item.firstName) patch.firstName = values.firstName
-              if (values.lastName !== item.lastName) patch.lastName = values.lastName
-              if (values.email.trim().toLowerCase() !== item.email) patch.email = values.email
-              if (canManageRole && values.role !== item.role) patch.role = values.role
-              if (canToggleActive && !isSelf) {
-                const nextActive = values.active === 'yes'
-                if (nextActive !== item.active) patch.active = nextActive
-              }
-              if (Object.keys(patch).length === 0) {
-                toast.success('Збережено')
-                onOpenChange(false)
-                return
-              }
-              await update.mutateAsync({ id: item.id, input: patch })
-              toast.success('Збережено')
-              onOpenChange(false)
-            } catch (error) {
-              notifyUserError(error, (field, message) => {
-                if (field in values) form.setError(field as keyof typeof values, { message })
-              })
-            }
-          })}
-        >
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Імʼя" error={form.formState.errors.firstName?.message}>
-              <Input disabled={!canEditProfile} {...form.register('firstName')} />
-            </Field>
-            <Field label="Прізвище" error={form.formState.errors.lastName?.message}>
-              <Input disabled={!canEditProfile} {...form.register('lastName')} />
-            </Field>
-          </div>
-          <Field label="Електронна пошта" error={form.formState.errors.email?.message}>
-            <Input type="email" autoComplete="off" disabled={!canEditProfile} {...form.register('email')} />
-          </Field>
-          <Field label="Роль">
-            <Select
-              value={form.watch('role')}
-              onValueChange={(value: UserRole) => form.setValue('role', value)}
-              disabled={!canManageRole}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {ALL_ROLES.map((value) => (
-                  <SelectItem key={value} value={value}>
-                    {userRoleLabel[value]}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-          <Field label="Стан">
-            <Select
-              value={form.watch('active')}
-              onValueChange={(value: 'yes' | 'no') => form.setValue('active', value)}
-              disabled={!canToggleActive || isSelf}
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="yes">Активний</SelectItem>
-                <SelectItem value="no">Вимкнений</SelectItem>
-              </SelectContent>
-            </Select>
-          </Field>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>
-              Скасувати
-            </Button>
-            <Button type="submit" disabled={!canManage || update.isPending} loading={update.isPending}>
-              Зберегти
-            </Button>
-          </DialogFooter>
-        </form>
-        {canManageRole ? (
-          <EmployeeOverridesPanel
-            adminUserId={item.id}
-            employeeName={`${item.firstName} ${item.lastName}`}
-            selectedRole={form.watch('role')}
-            open={open}
-          />
-        ) : null}
       </DialogContent>
     </Dialog>
   )
@@ -1034,36 +934,5 @@ function PasswordDialog({
 
 function notifyUserError(error: unknown, setField: (field: string, message: string) => void) {
   toast.error(userErrorMessage(error))
-  if (!(error instanceof ApiError) || !error.details?.length) return
-  for (const detail of error.details) {
-    const separator = detail.indexOf(':')
-    if (separator > 0) setField(detail.slice(0, separator).trim(), detail.slice(separator + 1).trim() || detail)
-  }
-}
-
-function userErrorMessage(error: unknown) {
-  if (!(error instanceof ApiError)) return errorMessage(error)
-  if (error.status === 403) {
-    if (error.code === 'SELF_DEACTIVATION') return 'Не можна деактивувати власний обліковий запис'
-    return 'Недостатньо прав для цієї дії'
-  }
-  if (error.status === 404) {
-    if (error.code === 'INVITE_INVALID') return 'Запрошення недійсне або вже використане'
-    return error.message || 'Користувача не знайдено'
-  }
-  if (error.status === 410 && error.code === 'INVITE_EXPIRED') {
-    return 'Термін дії запрошення минув. Надішліть нове запрошення.'
-  }
-  if (error.status === 503 && error.code === 'EMAIL_UNAVAILABLE') {
-    return invitationEmailFailureMessage(error) ?? 'Запрошення створено, але лист не прийнято поштовим сервісом. Запрошення лишається активним.'
-  }
-  if (error.status === 409) {
-    if (error.code === 'EMAIL_ALREADY_EXISTS') return 'Користувач з такою поштою вже існує'
-    if (error.code === 'LAST_SUPER_ADMIN') {
-      return 'У системі має залишитися хоча б один активний суперадміністратор'
-    }
-    return error.message
-  }
-  if (error.details?.length) return error.details.join('. ')
-  return error.message || 'Не вдалося виконати дію'
+  applyUserFieldErrors(error, setField)
 }

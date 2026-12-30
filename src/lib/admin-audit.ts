@@ -3,6 +3,59 @@ import { userRoleLabel } from '@/lib/labels'
 import type { UserRole } from '@/types'
 import { mapBackendRole } from '@/lib/roles'
 
+const PERMISSION_AUDIT_LABELS: Record<string, string> = {
+  'bookings.read': 'Бронювання: перегляд',
+  'bookings.create': 'Бронювання: створення',
+  'bookings.update': 'Бронювання: редагування',
+  'bookings.cancel': 'Бронювання: скасування',
+  'bookings.check_in': 'Бронювання: заселення і виселення',
+  'bookings.reassign': 'Бронювання: переселення',
+  'bookings.promo': 'Бронювання: промокод',
+  'guests.read': 'Клієнти: перегляд',
+  'guests.create': 'Клієнти: створення',
+  'guests.update': 'Клієнти: редагування',
+  'guests.export': 'Клієнти: експорт',
+  'guests.import': 'Клієнти: імпорт',
+  'accommodations.read': 'Номери і будиночки: перегляд',
+  'accommodations.write': 'Номери і будиночки: редагування каталогу',
+  'accommodations.availability': 'Номери і будиночки: блокування дат',
+  'pricing.read': 'Ціни: перегляд',
+  'pricing.update': 'Ціни: редагування',
+  'promos.read': 'Промокоди: перегляд',
+  'promos.update': 'Промокоди: редагування',
+  'services.read': 'Послуги: перегляд',
+  'services.update': 'Послуги: редагування',
+  'users.read': 'Користувачі: перегляд',
+  'users.create': 'Користувачі: створення',
+  'users.invite': 'Користувачі: запрошення',
+  'users.update': 'Користувачі: редагування',
+  'users.deactivate': 'Користувачі: деактивація',
+  'users.password': 'Користувачі: пароль',
+  'users.sessions': 'Користувачі: сесії',
+  'users.roles.manage': 'Користувачі: керування доступами',
+  'settings.read': 'Налаштування готелю: перегляд',
+  'settings.update': 'Налаштування готелю: редагування',
+  'dashboard.read': 'Огляд: перегляд',
+  'analytics.read': 'Аналітика: перегляд',
+  'notices.read': 'Сповіщення: перегляд',
+  'audit.read': 'Журнал дій: перегляд',
+  'audit.export': 'Журнал дій: експорт',
+  'reviews.read': 'Відгуки: перегляд',
+  'reviews.moderate': 'Відгуки: модерація',
+  'reviews.invitations.read': 'Відгуки: перегляд запрошень',
+  'reviews.invitations.manage': 'Відгуки: керування запрошеннями',
+  'integrations.read': 'Інтеграції: перегляд',
+  'integrations.sync': 'Інтеграції: синхронізація',
+}
+
+const OVERRIDE_STATE_LABELS: Record<string, string> = {
+  allow: 'Дозволити',
+  deny: 'Заборонити',
+  inherit: 'За роллю',
+}
+
+const SECRET_DETAIL_KEY = /password|passwd|token|secret|hash|authorization|api[_-]?key|jwt|cookie|credential/i
+
 export const AUDIT_CATEGORIES = [
   'auth',
   'staff',
@@ -98,7 +151,78 @@ export function entityHref(entityType: string, entityId: string | null): string 
   if (!entityId) return null
   if (entityType === 'Booking') return `/admin/bookings/${entityId}`
   if (entityType === 'Guest') return `/admin/guests/${entityId}`
+  if (entityType === 'AdminUser' || entityType === 'AdminPermissionOverride') return `/admin/users/${entityId}/edit`
   return null
+}
+
+export function auditPermissionLabel(key: string): string {
+  return PERMISSION_AUDIT_LABELS[key] ?? key
+}
+
+export function formatAuditDetails(
+  event: Pick<AuditEvent, 'action' | 'details' | 'entityId'>,
+  staff: readonly { id: string; firstName: string; lastName: string }[] = [],
+): string[] {
+  const details = event.details
+  if (!details) return []
+  const lines: string[] = []
+  const role = typeof details.role === 'string' ? roleLabelFromAudit(details.role) : null
+  if (role) lines.push(`Роль: ${role}`)
+  const targetId = typeof details.targetAdminUserId === 'string' ? details.targetAdminUserId : event.entityId
+  if (targetId && (event.action.startsWith('admin_user.permission_overrides_') || event.action === 'admin_user.role_changed')) {
+    const person = staff.find((item) => item.id === targetId)
+    lines.push(person ? `Працівник: ${person.firstName} ${person.lastName}`.trim() : 'Працівник зазначений у записі')
+  }
+  pushPermissionList(lines, 'Додано', details.added)
+  pushPermissionList(lines, 'Прибрано', details.removed)
+  pushOverrideChanges(lines, details.changed)
+  pushPermissionList(lines, 'Скинуто', details.cleared)
+  if (lines.length > 0) return lines
+  return Object.entries(details)
+    .filter(([key]) => !SECRET_DETAIL_KEY.test(key))
+    .map(([key, value]) => `${key}: ${safeDetailValue(value)}`)
+}
+
+function roleLabelFromAudit(role: string): string {
+  try {
+    return userRoleLabel[mapBackendRole(role)]
+  } catch {
+    return role
+  }
+}
+
+function pushPermissionList(lines: string[], title: string, raw: unknown) {
+  const items = splitAuditList(raw).map((item) => formatOverrideToken(item))
+  if (items.length > 0) lines.push(`${title}: ${items.join(', ')}`)
+}
+
+function pushOverrideChanges(lines: string[], raw: unknown) {
+  const items = splitAuditList(raw).map((item) => {
+    const [key, rest] = item.split(':')
+    if (!key || !rest || !rest.includes('->')) return formatOverrideToken(item)
+    const [before, after] = rest.split('->')
+    return `${auditPermissionLabel(key)} (${OVERRIDE_STATE_LABELS[before] ?? before} → ${OVERRIDE_STATE_LABELS[after] ?? after})`
+  })
+  if (items.length > 0) lines.push(`Змінено: ${items.join(', ')}`)
+}
+
+function splitAuditList(raw: unknown): string[] {
+  if (Array.isArray(raw)) return raw.filter((item): item is string => typeof item === 'string' && item.length > 0)
+  if (typeof raw !== 'string' || raw.length === 0) return []
+  return raw.split(',').map((item) => item.trim()).filter(Boolean)
+}
+
+function formatOverrideToken(item: string): string {
+  const [key, state] = item.split('=')
+  if (!key) return item
+  if (!state) return auditPermissionLabel(key)
+  return `${auditPermissionLabel(key)} (${OVERRIDE_STATE_LABELS[state] ?? state})`
+}
+
+function safeDetailValue(value: unknown): string {
+  if (value == null) return '—'
+  if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') return String(value)
+  return JSON.stringify(value)
 }
 
 export function parseAuditPage(raw: unknown): AuditPage {
