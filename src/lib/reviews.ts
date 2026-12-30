@@ -265,6 +265,7 @@ export type InvitationPagination = {
 export type InvitationList = {
   items: InvitationItem[]
   pagination: InvitationPagination | null
+  supportsSearch: boolean
 }
 
 export type InvitationFilters = {
@@ -274,6 +275,7 @@ export type InvitationFilters = {
   guestId?: string
   scheduledFrom?: string
   scheduledTo?: string
+  search?: string
   page?: number
   pageSize?: number
 }
@@ -429,6 +431,7 @@ export function invitationListSearch(filters: InvitationFilters, enriched: boole
   if (filters.guestId) params.set('guestId', filters.guestId)
   if (filters.scheduledFrom) params.set('scheduledFrom', filters.scheduledFrom)
   if (filters.scheduledTo) params.set('scheduledTo', filters.scheduledTo)
+  if (filters.search) params.set('search', filters.search)
   const page = filters.page && filters.page > 0 ? filters.page : 1
   const pageSize = Math.min(INVITATION_MAX_PAGE_SIZE, Math.max(1, filters.pageSize ?? INVITATION_MAX_PAGE_SIZE))
   params.set('page', String(page))
@@ -503,7 +506,38 @@ export function invitationStayReference(item: {
 }
 
 export function invitationHistoryFiltersActive(filters: InvitationFilters) {
-  return Boolean(filters.status || filters.reviewType || filters.scheduledFrom || filters.scheduledTo)
+  return Boolean(filters.status || filters.reviewType || filters.scheduledFrom || filters.scheduledTo || filters.search)
+}
+
+export function invitationCanResend(item: { status: InvitationStatus; reviewId?: string | null }) {
+  if (item.reviewId) return false
+  return item.status !== 'COMPLETED' && item.status !== 'AMBIGUOUS' && item.status !== 'SENDING'
+}
+
+export function invitationCanCancel(item: { status: InvitationStatus; reviewId?: string | null }) {
+  if (item.reviewId || item.status === 'COMPLETED' || item.status === 'SENDING') return false
+  return item.status !== 'CANCELLED' && item.status !== 'REVOKED'
+}
+
+export function invitationMatchesHistorySearch(
+  item: {
+    guestDisplayName: string | null
+    bookingId: string | null
+    restaurantOrderId: string | null
+    transaction: InvitationItem['transaction']
+  },
+  search: string,
+) {
+  const needle = search.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk')
+  if (!needle) return true
+  const fields = [
+    item.guestDisplayName,
+    item.bookingId,
+    invitationStayReference(item),
+    item.restaurantOrderId,
+    item.transaction?.reference ?? null,
+  ]
+  return fields.some((field) => field?.toLocaleLowerCase('uk').includes(needle) === true)
 }
 
 const GUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -639,7 +673,7 @@ export function parseInvitations(body: unknown): InvitationList | null {
   if (!isRecord(body) || !Array.isArray(body.items)) return null
   const items = parseInvitationArray(body.items)
   if (!items) return null
-  return { items, pagination: parseInvitationPagination(body.pagination) }
+  return { items, pagination: parseInvitationPagination(body.pagination), supportsSearch: body.supportsSearch === true }
 }
 
 export function parseInvitation(body: unknown): InvitationItem | null {

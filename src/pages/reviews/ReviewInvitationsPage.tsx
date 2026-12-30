@@ -1,9 +1,10 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
+import { Input } from '@/components/ui/input'
 import { MobileCard, MobileCardHeader, MobileList } from '@/components/ui/mobile-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
@@ -22,10 +23,15 @@ import {
   INVITATION_REASON_LABELS,
   INVITATION_STATUS_LABELS,
   REVIEW_TYPE_LABELS,
+  REVIEW_SEARCH_MAX_LENGTH,
+  invitationCanCancel,
+  invitationCanResend,
   invitationHistoryFiltersActive,
+  invitationMatchesHistorySearch,
   invitationStatusLabel,
   invitationStayReference,
   kyivScheduledRange,
+  reviewSearchParam,
   type InvitationFilters,
   type InvitationItem,
   type InvitationPagination,
@@ -56,6 +62,10 @@ export function ReviewInvitationsPage({
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
+  const [draft, setDraft] = useState('')
+  const [search, setSearch] = useState('')
+  const [searchEnabled, setSearchEnabled] = useState(preview)
+  const preparedSearch = reviewSearchParam(draft)
   const range = kyivScheduledRange(from, to)
   const rangeError = range.scheduledFrom && range.scheduledTo && range.scheduledFrom >= range.scheduledTo ? 'Початок має бути раніше за кінець.' : null
   const filters: InvitationFilters = {
@@ -63,6 +73,7 @@ export function ReviewInvitationsPage({
     reviewType: reviewType || undefined,
     scheduledFrom: rangeError ? undefined : range.scheduledFrom,
     scheduledTo: rangeError ? undefined : range.scheduledTo,
+    search: searchEnabled && !preparedSearch.error ? search || undefined : undefined,
     page,
     pageSize: PAGE_SIZE,
   }
@@ -76,6 +87,20 @@ export function ReviewInvitationsPage({
     ? previewPagination(previewRows?.length ?? 0, page, pagination)
     : query.data?.pagination ?? null
   const filtersActive = invitationHistoryFiltersActive(filters)
+
+  useEffect(() => {
+    if (preview || query.data?.supportsSearch) setSearchEnabled(true)
+  }, [preview, query.data?.supportsSearch])
+
+  useEffect(() => {
+    if (!searchEnabled || preparedSearch.error) return
+    if ((preparedSearch.search ?? '') === search) return
+    const handle = window.setTimeout(() => {
+      setSearch(preparedSearch.search ?? '')
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(handle)
+  }, [draft, searchEnabled, preparedSearch.search, preparedSearch.error, search])
   const automationOff = preview ? Boolean(automationDisabled) : hotelReviewAutomationDisabled(settingsQuery.data) === true
   const emptyHistory = Boolean(rows && rows.length === 0 && !filtersActive)
 
@@ -90,6 +115,19 @@ export function ReviewInvitationsPage({
       {automationOff ? (
         <AutomationNotice canOpenSettings={canReadSettings || preview} />
       ) : null}
+      {searchEnabled ? (
+        <label className="block max-w-md space-y-1 text-xs text-muted-foreground">
+          <span>Пошук</span>
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Ім’я гостя або номер бронювання"
+            maxLength={REVIEW_SEARCH_MAX_LENGTH}
+            autoComplete="off"
+          />
+        </label>
+      ) : null}
+      {preparedSearch.error && searchEnabled ? <p className="text-sm text-destructive">{preparedSearch.error}</p> : null}
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <SelectFilter
           label="Статус"
@@ -254,17 +292,24 @@ function HistoryActions({ item, allowSubmit }: { item: InvitationItem; allowSubm
   const resend = useResendInvitation()
   const cancel = useCancelInvitation()
   const [confirm, setConfirm] = useState<'resend' | 'cancel' | null>(null)
-  const ambiguous = item.status === 'AMBIGUOUS'
-  const closed = item.status === 'COMPLETED' || item.status === 'CANCELLED' || item.status === 'REVOKED'
+  const canResend = invitationCanResend(item)
+  const canCancel = invitationCanCancel(item)
+  const pending = resend.isPending || cancel.isPending
+
+  if (!canResend && !canCancel) return null
 
   return (
     <div className="flex flex-col gap-2">
-      <Button type="button" variant="outline" disabled={ambiguous || closed || resend.isPending} onClick={() => setConfirm('resend')}>
-        Надіслати знову
-      </Button>
-      <Button type="button" variant="outline" disabled={closed || cancel.isPending} onClick={() => setConfirm('cancel')}>
-        Скасувати
-      </Button>
+      {canResend ? (
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm('resend')}>
+          Надіслати знову
+        </Button>
+      ) : null}
+      {canCancel ? (
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm('cancel')}>
+          Скасувати
+        </Button>
+      ) : null}
       <ConfirmDialog
         open={confirm === 'resend'}
         title="Запланувати ще одне надсилання?"
@@ -275,8 +320,8 @@ function HistoryActions({ item, allowSubmit }: { item: InvitationItem; allowSubm
           if (!open && !resend.isPending) setConfirm(null)
         }}
         onConfirm={() => {
-          if (!allowSubmit) {
-            setConfirm(null)
+          if (!allowSubmit || resend.isPending) {
+            if (!allowSubmit) setConfirm(null)
             return
           }
           resend.mutate(item.id, { onSuccess: () => setConfirm(null) })
@@ -293,8 +338,8 @@ function HistoryActions({ item, allowSubmit }: { item: InvitationItem; allowSubm
           if (!open && !cancel.isPending) setConfirm(null)
         }}
         onConfirm={() => {
-          if (!allowSubmit) {
-            setConfirm(null)
+          if (!allowSubmit || cancel.isPending) {
+            if (!allowSubmit) setConfirm(null)
             return
           }
           cancel.mutate(item.id, { onSuccess: () => setConfirm(null) })
@@ -406,6 +451,7 @@ function filterInvitations(items: InvitationItem[], filters: InvitationFilters) 
     if (filters.reviewType && item.reviewType !== filters.reviewType) return false
     if (filters.scheduledFrom && item.scheduledFor < filters.scheduledFrom) return false
     if (filters.scheduledTo && item.scheduledFor >= filters.scheduledTo) return false
+    if (filters.search && !invitationMatchesHistorySearch(item, filters.search)) return false
     return true
   })
 }

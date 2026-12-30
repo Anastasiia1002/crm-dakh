@@ -135,36 +135,38 @@ export function reviewSaveIntent(currentEnabled: boolean, nextEnabled: boolean):
 }
 
 export function reviewStatusMessages(settings: OwnerReviewSettings): string[] {
+  const ready = settings.effective.hotelScheduling && settings.effective.hotelDelivery
   const lines = [
     settings.preference.hotelInvitesEnabled
-      ? 'Автоматизацію увімкнено в налаштуваннях власника.'
-      : 'Автоматизацію вимкнено в налаштуваннях власника.',
-    settings.effective.hotelScheduling
-      ? 'Автоматичне планування запрошень увімкнене.'
-      : 'Автоматичне планування запрошень вимкнене.',
-  ]
-  if (settings.preference.hotelInvitesEnabled && settings.effective.blockedByDeliverySwitch) {
-    lines.push('Автоматизацію налаштовано, але надсилання листів ще не активовано.')
-  }
-  if (settings.effective.blockedByHotelCeiling || settings.effective.blockedByDeliverySwitch) {
-    lines.push('Надсилання заблоковано системними налаштуваннями.')
-  }
-  if (settings.effective.hotelDelivery) {
-    lines.push('Умови для надсилання відкриті. Фактичну доставку ще не підтверджено.')
-  }
-  lines.push(
+      ? 'Автоматичні запити відгуків після виїзду увімкнено.'
+      : 'Автоматичні запити відгуків після виїзду вимкнено.',
+    `Затримка після виїзду: ${settings.preference.hotelDelayHours} год.`,
     settings.provider.email === 'configured'
-      ? 'Email-провайдер налаштовано. Фактичну доставку ще не підтверджено.'
-      : 'Email-провайдер не налаштовано.',
-  )
-  lines.push(
-    settings.effective.inProcessWorker ? 'Вбудований планувальник увімкнено.' : 'Вбудований планувальник вимкнено.',
-  )
-  lines.push('Стан зовнішнього планувальника невідомий.')
-  if (settings.effective.blockedByHotelCeiling) {
-    lines.push('Системне обмеження готелю не дозволяє автоматичне планування.')
+      ? 'Доступний канал: email. Фактичну доставку в скриньку ще не підтверджено.'
+      : 'Канал email ще не готовий.',
+    ready ? 'Автоматичні запити готові до роботи.' : 'Автоматичні запити зараз недоступні.',
+  ]
+  if (!ready) {
+    if (!settings.preference.hotelInvitesEnabled) {
+      lines.push('Увімкніть автоматичні запити, щоб вони могли стартувати після виїзду.')
+    }
+    if (settings.preference.hotelInvitesEnabled && settings.effective.blockedByDeliverySwitch) {
+      lines.push('Автоматизацію налаштовано, але надсилання листів ще не активовано.')
+    }
+    if (settings.effective.blockedByHotelCeiling) {
+      lines.push('Готельні автоматичні запити зараз обмежені і не можуть стартувати.')
+    }
+    if (settings.provider.email !== 'configured') {
+      lines.push('Поштовий канал ще не налаштовано.')
+    }
+    if (!settings.effective.encryptionKeyReady) {
+      lines.push('Захищене надсилання ще не готове.')
+    }
+    if (settings.preference.hotelInvitesEnabled && !settings.effective.worker) {
+      lines.push('Автоматичне надсилання зараз не виконується.')
+    }
   }
-  lines.push('Viber не підключено.')
+  lines.push('Автоматичні запрошення ресторану ще недоступні.')
   return lines
 }
 
