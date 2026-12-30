@@ -113,7 +113,7 @@ export async function createReviewInvitation(body: { bookingId: string } | { res
 }
 
 export async function resendReviewInvitation(id: string) {
-  return contract(parseInvitation(await apiRequest<unknown>(`/api/admin/review-invitations/${id}/resend`, { method: 'POST' })), 'Сервер повернув невідомий результат повторного надсилання.')
+  return contract(parseInvitation(await apiRequest<unknown>(`/api/admin/review-invitations/${id}/resend`, { method: 'POST', body: { confirm: true } })), 'Сервер повернув невідомий результат повторного надсилання.')
 }
 
 export async function cancelReviewInvitation(id: string) {

@@ -52,7 +52,7 @@ export function ReviewSettingsPage({
     <div className="max-w-3xl space-y-6">
       <PageHeader
         title="Налаштування"
-        description="Відгуки. Автоматичні запрошення після виїзду. Значення беруться з сервера."
+        description="Автоматичні запити відгуків після виїзду. Тут видно, чи вони готові до роботи."
       />
       {!fixture && !canView ? (
         <EmptyState>Недостатньо прав, щоб переглянути налаштування відгуків.</EmptyState>
@@ -133,10 +133,10 @@ function OwnerSettings({
         <SectionHeading title="Стан автоматизації" />
         <div className="mb-4 flex flex-wrap gap-2">
           <Badge tone={settings.preference.hotelInvitesEnabled ? 'confirmed' : 'neutral'}>
-            {settings.preference.hotelInvitesEnabled ? 'Налаштування: увімкнено' : 'Налаштування: вимкнено'}
+            {settings.preference.hotelInvitesEnabled ? 'Автоматичні запити: увімкнено' : 'Автоматичні запити: вимкнено'}
           </Badge>
-          <Badge tone={settings.effective.hotelScheduling ? 'success' : 'warning'}>
-            {settings.effective.hotelScheduling ? 'Планування: увімкнене' : 'Планування: вимкнене'}
+          <Badge tone={settings.effective.hotelScheduling && settings.effective.hotelDelivery ? 'success' : 'warning'}>
+            {settings.effective.hotelScheduling && settings.effective.hotelDelivery ? 'Готовність: готові' : 'Готовність: недоступні'}
           </Badge>
         </div>
         <ul className="space-y-2 text-sm leading-relaxed">
@@ -165,9 +165,9 @@ function OwnerSettings({
                     onCheckedChange={(value) => field.onChange(value === true)}
                   />
                   <span>
-                    <span className="block font-medium">Автоматично надсилати запрошення залишити відгук</span>
+                    <span className="block font-medium">Автоматичні запити відгуків після виїзду</span>
                     <span className="mt-1 block text-muted-foreground">
-                      Запрошення створюється після фактичного виїзду. Історичні виїзди не добираються.
+                      Запит створюється після фактичного виїзду. Типова затримка — 3 години. Історичні виїзди не добираються.
                     </span>
                   </span>
                 </label>
@@ -175,7 +175,7 @@ function OwnerSettings({
             />
             <div className="grid gap-4 sm:grid-cols-2">
               <Field
-                label="Час надсилання після виїзду"
+                label="Затримка після виїзду"
                 htmlFor="hotel-delay-hours"
                 error={form.formState.errors.hotelDelayHours?.message}
                 hint={`Ціле число годин від ${REVIEW_SETTINGS_BOUNDS.hotelDelayHours.min} до ${REVIEW_SETTINGS_BOUNDS.hotelDelayHours.max}. Відлік починається від фактичного виїзду. Нова затримка діє для майбутніх запрошень і не переносить уже заплановані.`}
@@ -207,7 +207,7 @@ function OwnerSettings({
               {activated
                 ? `Автоматизацію збережено ${activated}.`
                 : settings.preference.hotelInvitesEnabled
-                  ? 'Дату активації ще не збережено: системне обмеження не дозволяє почати планування.'
+                  ? 'Дату активації ще не збережено: автоматичні запити ще не можуть стартувати.'
                   : 'Дату активації ще не збережено.'}
             </p>
             {editable ? (
@@ -244,15 +244,14 @@ function OwnerSettings({
       </section>
 
       <section className="rounded-md border border-border bg-surface px-4 py-4">
-        <SectionHeading title="Канали" />
+        <SectionHeading title="Канал доставки" />
         <ul className="space-y-2 text-sm">
           <li>
-            Email —{' '}
+            Доступний канал: email.{' '}
             {settings.provider.email === 'configured'
-              ? 'налаштовано. Фактичну доставку ще не підтверджено.'
-              : 'не налаштовано.'}
+              ? 'Канал налаштовано. Фактичну доставку в скриньку ще не підтверджено.'
+              : 'Канал ще не налаштовано.'}
           </li>
-          <li>Viber — не підключено.</li>
         </ul>
         <p className="mt-3 text-sm text-muted-foreground">Запрошення надсилаються українською.</p>
       </section>
@@ -310,7 +309,7 @@ function LegacySettings({ settings }: { settings: LegacyReviewSettings }) {
           <dd>{settings.hotelInvitesEnabled ? 'Увімкнено в налаштуваннях' : 'Вимкнено в налаштуваннях'}</dd>
         </div>
         <div>
-          <dt className="text-muted-foreground">Час надсилання після виїзду</dt>
+          <dt className="text-muted-foreground">Затримка після виїзду</dt>
           <dd>{settings.hotelDelayHours} год.</dd>
         </div>
         <div>
@@ -319,13 +318,13 @@ function LegacySettings({ settings }: { settings: LegacyReviewSettings }) {
         </div>
         <div>
           <dt className="text-muted-foreground">Надсилання листів</dt>
-          <dd>{settings.deliveryEnabled === false ? 'Вимкнено системним перемикачем' : settings.deliveryEnabled ? 'Увімкнено системним перемикачем' : 'Стан невідомий'}</dd>
+          <dd>{settings.deliveryEnabled === false ? 'Надсилання листів ще не активовано' : settings.deliveryEnabled ? 'Надсилання листів дозволено' : 'Стан невідомий'}</dd>
         </div>
       </dl>
       <p className="mt-4 text-sm text-muted-foreground">
         {activated ? `Записана дата активації: ${activated}.` : 'Дату активації не повернуто.'}
       </p>
-      <p className="mt-4 text-sm text-muted-foreground">Автоматичні запрошення ресторану ще недоступні. Viber не підключено.</p>
+      <p className="mt-4 text-sm text-muted-foreground">Автоматичні запрошення ресторану ще недоступні. Доступний канал: email.</p>
     </section>
   )
 }

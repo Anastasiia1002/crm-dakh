@@ -20,7 +20,14 @@ import {
   parseReviewAnalytics,
   parseReviewDetail,
   parseReviewList,
+  invitationCanCancel,
+  invitationCanResend,
   invitationListSearch,
+  invitationMatchesHistorySearch,
+  invitationStatusLabel,
+  invitationStayReference,
+  kyivDayStartInstant,
+  kyivScheduledRange,
   reviewListSearch,
   reviewSearchParam,
 } from './reviews.ts'
@@ -181,11 +188,46 @@ assert.equal(invitations?.pagination?.total, 1)
 assert.equal(invitations?.items[0]?.guestDisplayName, 'Анна Коваль')
 assert.equal(invitations?.items[0]?.channel, 'EMAIL')
 assert.equal(invitations?.items[0] && 'token' in invitations.items[0], false)
+assert.equal(invitations?.supportsSearch, false)
 assert.equal(parseInvitations({ items: [legacyInvite] })?.pagination, null)
+assert.equal(parseInvitations({ items: [legacyInvite], supportsSearch: true })?.supportsSearch, true)
 assert.equal(invitationListSearch({ status: 'AMBIGUOUS' }, false), 'status=AMBIGUOUS')
+assert.doesNotMatch(invitationListSearch({ search: 'Анна' }, false), /search=/)
+assert.match(invitationListSearch({ search: 'Анна', page: 1, pageSize: 20 }, true), /search=/)
 assert.match(invitationListSearch({ status: 'SENT', schedulingOrigin: 'UNKNOWN', page: 2, pageSize: 500 }, true), /schedulingOrigin=UNKNOWN/)
 assert.match(invitationListSearch({ pageSize: 500 }, true), /pageSize=100/)
 assert.doesNotMatch(invitationListSearch({ status: 'SENT', schedulingOrigin: 'UNKNOWN' }, false), /schedulingOrigin/)
+assert.equal(invitationStatusLabel({ status: 'SENT', reviewId: null }), 'Прийнято до відправки')
+assert.equal(invitationStatusLabel({ status: 'COMPLETED', reviewId: 'review-1' }), 'Відгук отримано')
+assert.equal(invitationStatusLabel({ status: 'COMPLETED', reviewId: null }), 'Завершено')
+assert.equal(invitationStayReference({ bookingId: 'abcdef12-3456-7890', restaurantOrderId: null, transaction: { kind: 'HOTEL_BOOKING', id: 'abcdef12-3456-7890', reference: null, status: 'CHECKED_OUT' } }), 'abcdef12')
+assert.equal(invitationStayReference({ bookingId: null, restaurantOrderId: 'order-1', transaction: { kind: 'RESTAURANT_ORDER', id: 'order-1', reference: 'ORD-77', status: 'COMPLETED' } }), 'ORD-77')
+assert.equal(invitationCanResend({ status: 'SENT', reviewId: null }), true)
+assert.equal(invitationCanResend({ status: 'FAILED', reviewId: null }), true)
+assert.equal(invitationCanResend({ status: 'FAILED', reviewId: null, failureReason: 'ACCEPTED_OR_UNKNOWN' }), false)
+assert.equal(invitationCanResend({ status: 'EXPIRED', reviewId: null }), true)
+assert.equal(invitationCanResend({ status: 'SCHEDULED', reviewId: null }), false)
+assert.equal(invitationCanResend({ status: 'CANCELLED', reviewId: null }), false)
+assert.equal(invitationCanResend({ status: 'REVOKED', reviewId: null }), false)
+assert.equal(invitationCanResend({ status: 'SKIPPED', reviewId: null, skipReason: 'MISSING_EMAIL', recipientPresent: false }), false)
+assert.equal(invitationCanResend({ status: 'SKIPPED', reviewId: null, skipReason: 'NOT_ELIGIBLE', recipientPresent: true }), true)
+assert.equal(invitationCanResend({ status: 'SKIPPED', reviewId: null, skipReason: 'COOLDOWN', recipientPresent: true }), false)
+assert.equal(invitationCanResend({ status: 'SENT', reviewId: 'review-1' }), false)
+assert.equal(invitationCanResend({ status: 'AMBIGUOUS', reviewId: null }), false)
+assert.equal(invitationCanResend({ status: 'COMPLETED', reviewId: 'review-1' }), false)
+assert.equal(invitationCanResend({ status: 'SENDING', reviewId: null }), false)
+assert.equal(invitationCanCancel({ status: 'SCHEDULED', reviewId: null }), true)
+assert.equal(invitationCanCancel({ status: 'COMPLETED', reviewId: 'review-1' }), false)
+assert.equal(invitationCanCancel({ status: 'SENDING', reviewId: null }), false)
+assert.equal(invitationMatchesHistorySearch({ guestDisplayName: 'Анна Коваль', bookingId: 'a1b2c3d4-e5f6-4789-8abc-111111111111', restaurantOrderId: null, transaction: { kind: 'HOTEL_BOOKING', id: 'a1b2c3d4-e5f6-4789-8abc-111111111111', reference: null, status: 'CHECKED_OUT' } }, 'Коваль'), true)
+assert.equal(invitationMatchesHistorySearch({ guestDisplayName: 'Анна Коваль', bookingId: 'a1b2c3d4-e5f6-4789-8abc-111111111111', restaurantOrderId: null, transaction: { kind: 'HOTEL_BOOKING', id: 'a1b2c3d4-e5f6-4789-8abc-111111111111', reference: null, status: 'CHECKED_OUT' } }, 'a1b2c3d4'), true)
+assert.equal(invitationMatchesHistorySearch({ guestDisplayName: 'Олег Шевченко', bookingId: null, restaurantOrderId: 'order-1', transaction: { kind: 'RESTAURANT_ORDER', id: 'order-1', reference: 'ORD-77', status: 'COMPLETED' } }, 'ORD-77'), true)
+assert.equal(kyivDayStartInstant('2026-12-02'), '2026-12-01T22:00:00.000Z')
+assert.equal(kyivDayStartInstant('2026-07-02'), '2026-07-01T21:00:00.000Z')
+assert.deepEqual(kyivScheduledRange('2026-12-02', '2026-12-02'), {
+  scheduledFrom: '2026-12-01T22:00:00.000Z',
+  scheduledTo: '2026-12-02T22:00:00.000Z',
+})
 
 const guest = parseGuestReviews({
   guestId: 'guest-1',
@@ -330,6 +372,20 @@ assert.match(pages, /Приховати/)
 assert.match(pages, /Відхилити/)
 assert.match(pages, /Автоматично це запрошення не повторюється/)
 assert.match(pages, /відкликати не можна/)
+assert.match(source('../pages/reviews/ReviewsLayout.tsx'), /Історія розсилок/)
+assert.doesNotMatch(source('../pages/reviews/ReviewsLayout.tsx'), /Запрошення/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /Історія розсилок поки порожня/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /Автоматичні запити відгуків зараз вимкнено/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /Прийнято до відправки|invitationStatusLabel/)
+assert.doesNotMatch(source('../pages/reviews/ReviewInvitationsPage.tsx'), /Нове запрошення|Ідентифікатор гостя|Походження планування|\(UTC\)|Токен, адреса гостя|Сервер відповів|manualInvitationBody|invite-booking|invite-order/)
+assert.doesNotMatch(source('../pages/reviews/ReviewInvitationsPage.tsx'), /createReviewInvitation|useCreateInvitation|getInvitationTemplate/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /Europe\/Kyiv|formatDateTimeKyiv|kyivScheduledRange/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /Пошук/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /supportsSearch/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /invitationCanResend/)
+assert.match(source('../api/reviews.ts'), /resend[\s\S]*confirm: true/)
+assert.match(source('../pages/reviews/ReviewInvitationsPage.tsx'), /invitationCanCancel/)
+assert.doesNotMatch(source('../pages/reviews/ReviewInvitationsPage.tsx'), /guest@|token|\/review\//)
 assert.doesNotMatch(pages, /dangerouslySetInnerHTML/)
 assert.doesNotMatch(source('../pages/reviews/ChoiceStatusPage.tsx'), /\/connect|beginChoice|integrations\.sync/)
 assert.match(source('../pages/reviews/ReviewImportPage.tsx'), /не об’єднує гостей/)
@@ -343,7 +399,8 @@ assert.match(source('../router/nav.ts'), /to: '\/admin\/reviews', label: 'Від
 assert.match(source('../pages/guests/GuestPage.tsx'), /GuestReviewsSection/)
 assert.doesNotMatch(source('../pages/reviews/ReviewsOverviewPage.tsx'), /reviews\.fixtures/)
 assert.doesNotMatch(source('../pages/reviews/ReviewsListPage.tsx'), /reviews\.fixtures/)
-assert.match(source('../pages/reviews/ReviewSettingsPage.tsx'), /Viber — не підключено/)
+assert.match(source('../pages/reviews/ReviewSettingsPage.tsx'), /Доступний канал: email/)
+assert.doesNotMatch(source('../pages/reviews/ReviewSettingsPage.tsx'), /Viber|планувальник|системним перемикачем/)
 assert.doesNotMatch(source('../pages/reviews/ReviewSettingsPage.tsx'), /Працює/)
 
 console.log('reviews module verified')

@@ -28,7 +28,9 @@ const screens = [
   ['list', 'Усі відгуки'],
   ['list-empty', 'Порожній список'],
   ['detail', 'Картка'],
-  ['invitations', 'Запрошення'],
+  ['invitations', 'Історія розсилок'],
+  ['invitations-empty', 'Порожня історія'],
+  ['invitations-disabled', 'Автоматизацію вимкнено'],
   ['import', 'Імпорт'],
   ['import-confirm', 'Підтвердження'],
   ['guest', 'Гість'],
@@ -61,6 +63,10 @@ export function ReviewsModulePreview() {
       {screen === 'list-empty' ? <ReviewsListPage page={emptyReviewList} /> : null}
       {screen === 'detail' ? <ReviewDetailPage review={sampleReviewDetail} /> : null}
       {screen === 'invitations' ? <ReviewInvitationsPage items={sampleInvitations} pagination={sampleInvitationPagination} /> : null}
+      {screen === 'invitations-empty' ? <ReviewInvitationsPage items={[]} pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 0, truncated: false }} /> : null}
+      {screen === 'invitations-disabled' ? (
+        <ReviewInvitationsPage items={[]} pagination={{ page: 1, pageSize: 20, total: 0, totalPages: 0, truncated: false }} automationDisabled />
+      ) : null}
       {screen === 'import' ? <ReviewImportPage preview={sampleHistoricalPreview} committed={sampleHistoricalCommit} /> : null}
       {screen === 'import-confirm' ? <ReviewImportPage preview={sampleHistoricalPreview} confirmOpen /> : null}
       {screen === 'guest' ? (
