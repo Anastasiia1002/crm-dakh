@@ -2,6 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   convertInquiry,
   createInquiryReservation,
+  findInquiryByBookingId,
   getInquiry,
   getInquiryAvailability,
   listInquiries,
@@ -28,6 +29,15 @@ export function useInquiry(id: string, enabled = true) {
     queryKey: ['inquiry', id],
     queryFn: ({ signal }) => getInquiry(id, signal),
     enabled: enabled && id.length > 0,
+    staleTime: OPERATIONAL_STALE_TIME,
+  })
+}
+
+export function useInquiryByBookingId(bookingId: string, enabled = true) {
+  return useQuery({
+    queryKey: ['inquiry-by-booking', bookingId],
+    queryFn: ({ signal }) => findInquiryByBookingId(bookingId, signal),
+    enabled: enabled && bookingId.length > 0,
     staleTime: OPERATIONAL_STALE_TIME,
   })
 }

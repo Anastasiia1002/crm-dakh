@@ -26,6 +26,18 @@ export async function getInquiry(id: string, signal?: AbortSignal): Promise<Inqu
   return parseInquiry(body)
 }
 
+/** Resolve the original inquiry from Inquiry.bookingId. Booking detail does not store inquiry fields. */
+export async function findInquiryByBookingId(bookingId: string, signal?: AbortSignal): Promise<Inquiry | null> {
+  let page = 1
+  for (;;) {
+    const result = await listInquiries({ page, limit: 100 }, signal)
+    const match = result.items.find((item) => item.bookingId === bookingId)
+    if (match) return match
+    if (page >= result.pagination.totalPages || result.items.length === 0) return null
+    page += 1
+  }
+}
+
 export async function createInquiryReservation(id: string): Promise<{ id: string }> {
   const body = await apiRequest<unknown>(`${inquiryPath(id)}/reservation`, { method: 'POST' })
   const record = body && typeof body === 'object' ? (body as { id?: unknown }) : {}

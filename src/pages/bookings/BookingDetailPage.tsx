@@ -18,6 +18,7 @@ import { PendingOverlay } from '@/components/ui/pending-overlay'
 import { Textarea } from '@/components/ui/textarea'
 import { useAdminServices } from '@/hooks/useAdminServices'
 import { useAdminBooking, useAdminBookingStatus } from '@/hooks/useBookings'
+import { useInquiryByBookingId } from '@/hooks/useInquiries'
 import { useAuth } from '@/hooks/useAuth'
 import {
   adminBookingRef,
@@ -54,6 +55,7 @@ export function BookingDetailPage() {
   const { user } = useAuth()
   const canRead = hasPermission(user, 'bookings.read')
   const bookingQuery = useAdminBooking(id, { enabled: canRead })
+  const linkedInquiry = useInquiryByBookingId(id, canRead)
   const servicesCatalog = useAdminServices({ enabled: canRead })
   const statusMutation = useAdminBookingStatus(id)
   const [cancelOpen, setCancelOpen] = useState(false)
@@ -237,6 +239,13 @@ export function BookingDetailPage() {
             <BookingMeta label="У бронюванні" value={String(booking.guestCount)} />
             <BookingMeta label="Джерело" value={adminBookingSourceLabel[booking.source]} />
             <BookingMeta label="Створено" value={formatDateTime(booking.createdAt)} />
+            {linkedInquiry.data ? (
+              <p className="text-sm">
+                <Link className="underline-offset-4 hover:underline" to={`/admin/inquiries/${linkedInquiry.data.id}`}>
+                  Відкрити початковий запит Instagram
+                </Link>
+              </p>
+            ) : null}
           </BookingWorkspaceSection>
 
           <BookingGuestPanel guest={booking.guest} />

@@ -69,5 +69,8 @@ assert(inquiryDetail.includes('Вибір номера в запиті не бл
 assert(inquiryDetail.includes('inquiryFieldLabel'), 'history labels stay in staff language')
 assert(inquiryDetail.includes('Діти не займають дорослу місткість номера'), 'children stay outside adult capacity')
 assert(inquiryDetail.includes('categoryNameById.get(roomTypeId)'), 'category filter shows catalog names')
+assert(inquiryDetail.includes('/admin/bookings/${inquiry.bookingId}'), 'converted inquiries still open the booking')
+const bookingDetail = readFileSync(new URL('./../pages/bookings/BookingDetailPage.tsx', import.meta.url), 'utf8')
+assert(bookingDetail.includes('Відкрити початковий запит Instagram'), 'booking detail returns staff to the original inquiry')
 assert(!inquiryDetail.includes("'Інша категорія'"), 'category filter does not hide catalog names')
 console.log('PASS: inquiries stay out of booking analytics')
