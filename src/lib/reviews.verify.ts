@@ -204,6 +204,7 @@ assert.equal(invitationStayReference({ bookingId: 'abcdef12-3456-7890', restaura
 assert.equal(invitationStayReference({ bookingId: null, restaurantOrderId: 'order-1', transaction: { kind: 'RESTAURANT_ORDER', id: 'order-1', reference: 'ORD-77', status: 'COMPLETED' } }), 'ORD-77')
 assert.equal(invitationCanResend({ status: 'SENT', reviewId: null }), true)
 assert.equal(invitationCanResend({ status: 'FAILED', reviewId: null }), true)
+assert.equal(invitationCanResend({ status: 'FAILED', reviewId: null, failureReason: 'ACCEPTED_OR_UNKNOWN' }), false)
 assert.equal(invitationCanResend({ status: 'EXPIRED', reviewId: null }), true)
 assert.equal(invitationCanResend({ status: 'SCHEDULED', reviewId: null }), false)
 assert.equal(invitationCanResend({ status: 'CANCELLED', reviewId: null }), false)

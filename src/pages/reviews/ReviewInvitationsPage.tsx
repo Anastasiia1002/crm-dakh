@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
 import { Input } from '@/components/ui/input'
-import { MobileCard, MobileCardHeader, MobileList } from '@/components/ui/mobile-list'
+import { MobileCard, MobileCardBadges, MobileCardHeader, MobileList } from '@/components/ui/mobile-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
 import { PageSkeleton, QueryErrorState } from '@/components/ui/page-status'
@@ -258,7 +258,10 @@ function AutomationNotice({ canOpenSettings }: { canOpenSettings: boolean }) {
 function HistoryCard({ item, canManage, allowSubmit }: { item: InvitationItem; canManage: boolean; allowSubmit: boolean }) {
   return (
     <div className="space-y-2 text-sm">
-      <MobileCardHeader title={guestCell(item)} actions={<StatusBadge item={item} />} />
+      <MobileCardHeader title={guestCell(item)} />
+      <MobileCardBadges>
+        <StatusBadge item={item} />
+      </MobileCardBadges>
       <p className="text-muted-foreground">
         {REVIEW_TYPE_LABELS[item.reviewType]}
         {stayText(item) ? ` · ${stayText(item)}` : ''}
