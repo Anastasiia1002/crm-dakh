@@ -74,10 +74,10 @@ export function useGuestReviews(guestId: string, enabled = true) {
   })
 }
 
-export function useReviewInvitations(filters: InvitationFilters, enriched: boolean, enabled = true) {
+export function useReviewInvitations(filters: InvitationFilters, enabled = true) {
   return useQuery({
-    queryKey: [...reviewInvitationsQueryKey, enriched ? 'enriched' : 'legacy', filters],
-    queryFn: ({ signal }) => getReviewInvitations(filters, enriched, signal),
+    queryKey: [...reviewInvitationsQueryKey, filters],
+    queryFn: ({ signal }) => getReviewInvitations(filters, true, signal),
     enabled,
     staleTime: OPERATIONAL_STALE_TIME,
     placeholderData: (previous) => previous,

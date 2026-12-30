@@ -4,27 +4,34 @@ import { DateRangePicker } from '@/components/dates/DateRangePicker'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { ConfirmDialog } from '@/components/ui/confirm-dialog'
-import { Field } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
+import { MobileCard, MobileCardBadges, MobileCardHeader, MobileList } from '@/components/ui/mobile-list'
 import { PageHeader } from '@/components/ui/page-header'
 import { Pagination } from '@/components/ui/pagination'
 import { PageSkeleton, QueryErrorState } from '@/components/ui/page-status'
 import { EmptyState } from '@/components/ui/states'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useAuth } from '@/hooks/useAuth'
-import { useCancelInvitation, useCreateInvitation, useResendInvitation, useReviewInvitations } from '@/hooks/useReviews'
-import { getInvitationTemplate } from '@/api/reviews'
-import { errorMessage } from '@/lib/errors'
+import { useReviewSettings } from '@/hooks/useReviewSettings'
+import { useCancelInvitation, useResendInvitation, useReviewInvitations } from '@/hooks/useReviews'
+import { adminBookingRef } from '@/lib/admin-booking-view'
 import { formatDateTimeKyiv } from '@/lib/format'
 import { hasPermission } from '@/lib/permissions'
+import { hotelReviewAutomationDisabled } from '@/lib/review-settings'
 import {
   CHANNEL_LABELS,
   INVITATION_REASON_LABELS,
   INVITATION_STATUS_LABELS,
   REVIEW_TYPE_LABELS,
-  SCHEDULING_ORIGIN_LABELS,
-  invitationGuestFilter,
-  manualInvitationBody,
-  utcDayInstant,
+  REVIEW_SEARCH_MAX_LENGTH,
+  invitationCanCancel,
+  invitationCanResend,
+  invitationHistoryFiltersActive,
+  invitationMatchesHistorySearch,
+  invitationStatusLabel,
+  invitationStayReference,
+  kyivScheduledRange,
+  reviewSearchParam,
   type InvitationFilters,
   type InvitationItem,
   type InvitationPagination,
@@ -33,62 +40,100 @@ import {
 } from '@/lib/reviews'
 import { ReviewDenied } from '@/pages/reviews/ReviewsLayout'
 
+const PAGE_SIZE = 20
+
 export function ReviewInvitationsPage({
   items,
   pagination,
+  automationDisabled,
 }: {
   items?: InvitationItem[]
   pagination?: InvitationPagination | null
+  automationDisabled?: boolean
 } = {}) {
   const { user } = useAuth()
   const canRead = hasPermission(user, 'reviews.invitations.read')
+  const canReadSettings = hasPermission(user, 'reviews.read')
   const preview = Boolean(items)
   const canManage = hasPermission(user, 'reviews.invitations.manage') || preview
   const allowSubmit = !preview
   const [status, setStatus] = useState<InvitationStatus | ''>('')
   const [reviewType, setReviewType] = useState<ReviewType | ''>('')
-  const [origin, setOrigin] = useState<'AUTOMATIC' | 'MANUAL' | 'UNKNOWN' | ''>('')
-  const [guestDraft, setGuestDraft] = useState('')
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [page, setPage] = useState(1)
-  const [seenEnriched, setSeenEnriched] = useState(Boolean(pagination) || Boolean(items?.some((item) => item.enriched)))
-  const guest = invitationGuestFilter(guestDraft)
-  const scheduledFrom = utcDayInstant(from)
-  const scheduledTo = utcDayInstant(to)
-  const rangeError = scheduledFrom && scheduledTo && scheduledFrom >= scheduledTo ? 'Початок має бути раніше за кінець.' : null
+  const [draft, setDraft] = useState('')
+  const [search, setSearch] = useState('')
+  const [searchEnabled, setSearchEnabled] = useState(preview)
+  const preparedSearch = reviewSearchParam(draft)
+  const range = kyivScheduledRange(from, to)
+  const rangeError = range.scheduledFrom && range.scheduledTo && range.scheduledFrom >= range.scheduledTo ? 'Початок має бути раніше за кінець.' : null
   const filters: InvitationFilters = {
     status: status || undefined,
-    reviewType: seenEnriched ? reviewType || undefined : undefined,
-    schedulingOrigin: seenEnriched ? origin || undefined : undefined,
-    guestId: seenEnriched ? guest.guestId : undefined,
-    scheduledFrom: seenEnriched && !rangeError ? scheduledFrom : undefined,
-    scheduledTo: seenEnriched && !rangeError ? scheduledTo : undefined,
+    reviewType: reviewType || undefined,
+    scheduledFrom: rangeError ? undefined : range.scheduledFrom,
+    scheduledTo: rangeError ? undefined : range.scheduledTo,
+    search: searchEnabled && !preparedSearch.error ? search || undefined : undefined,
     page,
-    pageSize: 20,
+    pageSize: PAGE_SIZE,
   }
-  const query = useReviewInvitations(filters, seenEnriched, canRead && !preview)
-  useEffect(() => {
-    if (query.data?.pagination) setSeenEnriched(true)
-  }, [query.data?.pagination])
-  const rows = preview ? filterInvitations(items ?? [], filters) : query.data?.items
-  const pageInfo = preview ? pagination ?? null : query.data?.pagination ?? null
+  const query = useReviewInvitations(filters, canRead && !preview)
+  const settingsQuery = useReviewSettings(canReadSettings && !preview)
+  const previewRows = preview ? filterInvitations(items ?? [], filters) : null
+  const rows = preview
+    ? previewRows?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
+    : query.data?.items
+  const pageInfo = preview
+    ? previewPagination(previewRows?.length ?? 0, page, pagination)
+    : query.data?.pagination ?? null
+  const filtersActive = invitationHistoryFiltersActive(filters)
 
-  if (!preview && !canRead) return <ReviewDenied>Недостатньо прав, щоб переглянути запрошення.</ReviewDenied>
+  useEffect(() => {
+    if (preview || query.data?.supportsSearch) setSearchEnabled(true)
+  }, [preview, query.data?.supportsSearch])
+
+  useEffect(() => {
+    if (!searchEnabled || preparedSearch.error) return
+    if ((preparedSearch.search ?? '') === search) return
+    const handle = window.setTimeout(() => {
+      setSearch(preparedSearch.search ?? '')
+      setPage(1)
+    }, 300)
+    return () => window.clearTimeout(handle)
+  }, [draft, searchEnabled, preparedSearch.search, preparedSearch.error, search])
+  const automationOff = preview ? Boolean(automationDisabled) : hotelReviewAutomationDisabled(settingsQuery.data) === true
+  const emptyHistory = Boolean(rows && rows.length === 0 && !filtersActive)
+
+  if (!preview && !canRead) return <ReviewDenied>Недостатньо прав, щоб переглянути історію розсилок.</ReviewDenied>
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <PageHeader
-        title="Запрошення"
-        description="Токен, адреса гостя і вміст листа не показуються. Додаткові поля, фільтри і сторінки з’являються, коли сервер їх повертає."
+        title="Історія розсилок"
+        description="Автоматичні запити відгуків після завершеного проживання. Тут видно, кому і коли лист заплановано та надіслано."
       />
-      <label className="block max-w-xs space-y-1 text-xs text-muted-foreground">
-        <span>Статус</span>
-        <select
-          className="h-11 w-full rounded-md border border-border bg-surface px-3 text-sm text-foreground"
+      {automationOff ? (
+        <AutomationNotice canOpenSettings={canReadSettings || preview} />
+      ) : null}
+      {searchEnabled ? (
+        <label className="block max-w-md space-y-1 text-xs text-muted-foreground">
+          <span>Пошук</span>
+          <Input
+            value={draft}
+            onChange={(event) => setDraft(event.target.value)}
+            placeholder="Ім’я гостя або номер бронювання"
+            maxLength={REVIEW_SEARCH_MAX_LENGTH}
+            autoComplete="off"
+          />
+        </label>
+      ) : null}
+      {preparedSearch.error && searchEnabled ? <p className="text-sm text-destructive">{preparedSearch.error}</p> : null}
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <SelectFilter
+          label="Статус"
           value={status}
-          onChange={(event) => {
-            setStatus(event.target.value as InvitationStatus | '')
+          onChange={(value) => {
+            setStatus(value as InvitationStatus | '')
             setPage(1)
           }}
         >
@@ -98,175 +143,188 @@ export function ReviewInvitationsPage({
               {label}
             </option>
           ))}
-        </select>
-      </label>
-      {seenEnriched ? (
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <SelectFilter label="Тип" value={reviewType} onChange={(value) => { setReviewType(value as ReviewType | ''); setPage(1) }}>
-            <option value="">Усі</option>
-            {Object.entries(REVIEW_TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </SelectFilter>
-          <SelectFilter label="Походження планування" value={origin} onChange={(value) => { setOrigin(value as typeof origin); setPage(1) }}>
-            <option value="">Усі</option>
-            {Object.entries(SCHEDULING_ORIGIN_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </SelectFilter>
-          <Field label="Ідентифікатор гостя" htmlFor="invite-guest-filter">
-            <Input id="invite-guest-filter" value={guestDraft} onChange={(event) => { setGuestDraft(event.target.value); setPage(1) }} autoComplete="off" />
-          </Field>
-          <Field label="Заплановано від (UTC)" htmlFor="invite-from">
-            <DateRangePicker
-              id="invite-from"
-              mode="single"
-              start={from}
-              allowPast
-              allowClear
-              placeholder="Оберіть дату"
-              onChange={({ start }) => {
-                setFrom(start)
-                setPage(1)
-              }}
-            />
-          </Field>
-          <Field label="Заплановано до, не включаючи (UTC)" htmlFor="invite-to">
-            <DateRangePicker
-              id="invite-to"
-              mode="single"
-              start={to}
-              allowPast
-              allowClear
-              placeholder="Оберіть дату"
-              onChange={({ start }) => {
-                setTo(start)
-                setPage(1)
-              }}
-            />
-          </Field>
-        </div>
-      ) : null}
-      {guest.error && seenEnriched ? <p className="text-sm text-destructive">{guest.error}</p> : null}
-      {rangeError && seenEnriched ? <p className="text-sm text-destructive">{rangeError}</p> : null}
-      {!preview && query.isLoading ? <PageSkeleton label="Завантаження запрошень…" /> : null}
-      {!preview && query.isError ? <QueryErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
-      {rows && rows.length === 0 ? <EmptyState>Запрошень немає.</EmptyState> : null}
-      <div className="space-y-3">
-        {rows?.map((item) => (
-          <InvitationRow key={item.id} item={item} canManage={canManage} allowSubmit={allowSubmit} />
-        ))}
+        </SelectFilter>
+        <SelectFilter
+          label="Тип"
+          value={reviewType}
+          onChange={(value) => {
+            setReviewType(value as ReviewType | '')
+            setPage(1)
+          }}
+        >
+          <option value="">Усі</option>
+          {Object.entries(REVIEW_TYPE_LABELS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </SelectFilter>
+        <label className="space-y-1 text-xs text-muted-foreground sm:col-span-2">
+          <span>Період</span>
+          <DateRangePicker
+            start={from}
+            end={to}
+            allowPast
+            allowClear
+            placeholder="Оберіть період"
+            onChange={({ start, end }) => {
+              setFrom(start)
+              setTo(end)
+              setPage(1)
+            }}
+          />
+        </label>
       </div>
-      {pageInfo?.truncated ? <p className="text-sm text-muted-foreground">Список обрізано. Уточніть фільтр або відкрийте сторінку.</p> : null}
-      {pageInfo && seenEnriched ? (
-        <Pagination page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} onPageChange={setPage} />
+      {rangeError ? <p className="text-sm text-destructive">{rangeError}</p> : null}
+      {!preview && query.isLoading ? <PageSkeleton label="Завантаження історії розсилок…" /> : null}
+      {!preview && query.isError ? <QueryErrorState error={query.error} onRetry={() => void query.refetch()} /> : null}
+      {emptyHistory ? (
+        <EmptyState>
+          <p>Історія розсилок поки порожня</p>
+          {automationOff ? <p className="mt-2">Автоматичні запити відгуків зараз вимкнено.</p> : null}
+        </EmptyState>
       ) : null}
-      {canManage ? <CreateInvitation allowSubmit={allowSubmit} /> : null}
-      <TemplatePreview frozen={!allowSubmit} />
+      {rows && rows.length === 0 && filtersActive ? <EmptyState>За цими фільтрами розсилок немає.</EmptyState> : null}
+      {rows && rows.length > 0 ? (
+        <>
+          <MobileList className="md:block lg:hidden">
+            {rows.map((item) => (
+              <MobileCard key={item.id}>
+                <HistoryCard item={item} canManage={canManage} allowSubmit={allowSubmit} />
+              </MobileCard>
+            ))}
+          </MobileList>
+          <div className="hidden lg:block">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Гість</TableHead>
+                  <TableHead>Бронювання</TableHead>
+                  <TableHead>Тип</TableHead>
+                  <TableHead>Заплановано</TableHead>
+                  <TableHead>Надіслано</TableHead>
+                  <TableHead>Канал</TableHead>
+                  <TableHead>Статус</TableHead>
+                  {canManage ? <TableHead>Дії</TableHead> : null}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{guestCell(item)}</TableCell>
+                    <TableCell>{stayCell(item)}</TableCell>
+                    <TableCell>{REVIEW_TYPE_LABELS[item.reviewType]}</TableCell>
+                    <TableCell>{formatDateTimeKyiv(item.scheduledFor)}</TableCell>
+                    <TableCell>{item.sentAt ? formatDateTimeKyiv(item.sentAt) : '—'}</TableCell>
+                    <TableCell>{channelLabel(item.channel)}</TableCell>
+                    <TableCell>
+                      <StatusBadge item={item} />
+                      <StatusNote item={item} />
+                    </TableCell>
+                    {canManage ? (
+                      <TableCell>
+                        <HistoryActions item={item} allowSubmit={allowSubmit} />
+                      </TableCell>
+                    ) : null}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </>
+      ) : null}
+      {pageInfo?.truncated ? <p className="text-sm text-muted-foreground">Показано не всі записи. Уточніть період або статус.</p> : null}
+      {pageInfo ? <Pagination page={pageInfo.page} pageSize={pageInfo.pageSize} total={pageInfo.total} onPageChange={setPage} /> : null}
     </div>
   )
 }
 
-function InvitationRow({ item, canManage, allowSubmit }: { item: InvitationItem; canManage: boolean; allowSubmit: boolean }) {
+function AutomationNotice({ canOpenSettings }: { canOpenSettings: boolean }) {
+  return (
+    <p className="rounded-md border border-border bg-surface px-4 py-3 text-sm">
+      Автоматичні запити відгуків зараз вимкнено.
+      {canOpenSettings ? (
+        <>
+          {' '}
+          <Link className="underline-offset-4 hover:underline" to="/admin/reviews/settings">
+            Відкрити налаштування відгуків
+          </Link>
+        </>
+      ) : null}
+    </p>
+  )
+}
+
+function HistoryCard({ item, canManage, allowSubmit }: { item: InvitationItem; canManage: boolean; allowSubmit: boolean }) {
+  return (
+    <div className="space-y-2 text-sm">
+      <MobileCardHeader title={guestCell(item)} />
+      <MobileCardBadges>
+        <StatusBadge item={item} />
+      </MobileCardBadges>
+      <p className="text-muted-foreground">
+        {REVIEW_TYPE_LABELS[item.reviewType]}
+        {stayText(item) ? ` · ${stayText(item)}` : ''}
+      </p>
+      <dl className="grid gap-1">
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Заплановано</dt>
+          <dd>{formatDateTimeKyiv(item.scheduledFor)}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Надіслано</dt>
+          <dd>{item.sentAt ? formatDateTimeKyiv(item.sentAt) : '—'}</dd>
+        </div>
+        <div className="flex justify-between gap-3">
+          <dt className="text-muted-foreground">Канал</dt>
+          <dd>{channelLabel(item.channel)}</dd>
+        </div>
+      </dl>
+      <StatusNote item={item} />
+      {item.reviewId ? (
+        <Link className="inline-flex min-h-11 items-center underline-offset-4 hover:underline" to={`/admin/reviews/all/${item.reviewId}`}>
+          Відкрити відгук
+        </Link>
+      ) : null}
+      {canManage ? <HistoryActions item={item} allowSubmit={allowSubmit} /> : null}
+    </div>
+  )
+}
+
+function HistoryActions({ item, allowSubmit }: { item: InvitationItem; allowSubmit: boolean }) {
   const resend = useResendInvitation()
   const cancel = useCancelInvitation()
   const [confirm, setConfirm] = useState<'resend' | 'cancel' | null>(null)
-  const ambiguous = item.status === 'AMBIGUOUS'
-  const closed = item.status === 'COMPLETED' || item.status === 'CANCELLED' || item.status === 'REVOKED'
-  const origin = item.schedulingOrigin ? SCHEDULING_ORIGIN_LABELS[item.schedulingOrigin] : 'Походження невідоме'
+  const canResend = invitationCanResend(item)
+  const canCancel = invitationCanCancel(item)
+  const pending = resend.isPending || cancel.isPending
+
+  if (!canResend && !canCancel) return null
 
   return (
-    <article className="rounded-md border border-border bg-surface px-4 py-4 text-sm">
-      <div className="flex flex-wrap items-center gap-2">
-        <Badge tone={ambiguous ? 'warning' : item.status === 'SENT' || item.status === 'COMPLETED' ? 'success' : 'neutral'}>
-          {INVITATION_STATUS_LABELS[item.status]}
-        </Badge>
-        <span>{REVIEW_TYPE_LABELS[item.reviewType]}</span>
-        <span className="text-muted-foreground">{origin}</span>
-      </div>
-      <dl className="mt-3 grid gap-2 sm:grid-cols-2">
-        <div>
-          <dt className="text-muted-foreground">Заплановано</dt>
-          <dd>{item.scheduledForKyiv}</dd>
-        </div>
-        {item.enriched ? (
-          <>
-            <div>
-              <dt className="text-muted-foreground">Гість</dt>
-              <dd>{item.guestId && item.guestDisplayName ? <Link className="underline-offset-4 hover:underline" to={`/admin/guests/${item.guestId}`}>{item.guestDisplayName}</Link> : item.guestDisplayName ?? 'Ім’я недоступне'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Канал</dt>
-              <dd>{item.channel ? CHANNEL_LABELS[item.channel] ?? item.channel : '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Надіслано</dt>
-              <dd>{item.sentAt ? formatDateTimeKyiv(item.sentAt) : '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Діє до</dt>
-              <dd>{item.expiresAt ? formatDateTimeKyiv(item.expiresAt) : '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Завершено</dt>
-              <dd>{item.completedAt ? formatDateTimeKyiv(item.completedAt) : item.status === 'COMPLETED' ? 'Так' : '—'}</dd>
-            </div>
-            <div>
-              <dt className="text-muted-foreground">Відгук</dt>
-              <dd>{item.reviewId ? <Link className="underline-offset-4 hover:underline" to={`/admin/reviews/all/${item.reviewId}`}>Картка відгуку</Link> : '—'}</dd>
-            </div>
-          </>
-        ) : null}
-        <div>
-          <dt className="text-muted-foreground">Адреса одержувача</dt>
-          <dd>{item.recipientPresent ? 'Є' : 'Немає'}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Спроби</dt>
-          <dd>{item.attemptCount}</dd>
-        </div>
-        <div>
-          <dt className="text-muted-foreground">Операція</dt>
-          <dd>
-            {item.transaction?.reference ? <span className="block">{item.transaction.reference}</span> : null}
-            {item.transaction?.status ? <span className="block text-muted-foreground">{item.transaction.status}</span> : null}
-            {item.bookingId ? (
-              <Link className="underline-offset-4 hover:underline" to={`/admin/bookings/${item.bookingId}`}>
-                Бронювання
-              </Link>
-            ) : item.restaurantOrderId ? (
-              'Замовлення ресторану'
-            ) : (
-              '—'
-            )}
-          </dd>
-        </div>
-      </dl>
-      {item.failureReason ? <p className="mt-2">Причина помилки: {item.failureReason}</p> : null}
-      {item.skipReason ? <p className="mt-2">Причина пропуску: {INVITATION_REASON_LABELS[item.skipReason] ?? item.skipReason}</p> : null}
-      {ambiguous ? (
-        <p className="mt-2 text-muted-foreground">
-          Автоматично це запрошення не повторюється. Якщо провайдер уже прийняв лист, його не можна відкликати.
-        </p>
+    <div className="flex flex-col gap-2">
+      {canResend ? (
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm('resend')}>
+          Надіслати знову
+        </Button>
       ) : null}
-      {canManage ? (
-        <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-          <Button type="button" variant="outline" disabled={ambiguous || closed || resend.isPending} onClick={() => setConfirm('resend')}>
-            Надіслати знову
-          </Button>
-          <Button type="button" variant="outline" disabled={closed || cancel.isPending} onClick={() => setConfirm('cancel')}>
-            Скасувати
-          </Button>
-        </div>
+      {canCancel ? (
+        <Button type="button" variant="outline" disabled={pending} onClick={() => setConfirm('cancel')}>
+          Скасувати
+        </Button>
       ) : null}
       <ConfirmDialog
         open={confirm === 'resend'}
         title="Запланувати ще одне надсилання?"
-        description="Буде створено новий термін відправки. Це не повтор непідтвердженої доставки і не відкликає лист, який провайдер уже прийняв."
+        description="Автоматично це запрошення не повторюється. Якщо лист уже прийнято до відправки, його не можна відкликати."
         confirmLabel="Запланувати"
         pending={resend.isPending}
         onOpenChange={(open) => {
           if (!open && !resend.isPending) setConfirm(null)
         }}
         onConfirm={() => {
-          if (!allowSubmit) {
-            setConfirm(null)
+          if (!allowSubmit || resend.isPending) {
+            if (!allowSubmit) setConfirm(null)
             return
           }
           resend.mutate(item.id, { onSuccess: () => setConfirm(null) })
@@ -274,24 +332,87 @@ function InvitationRow({ item, canManage, allowSubmit }: { item: InvitationItem;
       />
       <ConfirmDialog
         open={confirm === 'cancel'}
-        title="Скасувати запрошення?"
-        description="Скасування змінює статус запрошення. Лист, який провайдер уже прийняв, відкликати не можна."
-        confirmLabel="Скасувати запрошення"
+        title="Скасувати надсилання?"
+        description="Скасування змінює статус запису. Лист, який уже прийнято до відправки, відкликати не можна."
+        confirmLabel="Скасувати"
         destructive
         pending={cancel.isPending}
         onOpenChange={(open) => {
           if (!open && !cancel.isPending) setConfirm(null)
         }}
         onConfirm={() => {
-          if (!allowSubmit) {
-            setConfirm(null)
+          if (!allowSubmit || cancel.isPending) {
+            if (!allowSubmit) setConfirm(null)
             return
           }
           cancel.mutate(item.id, { onSuccess: () => setConfirm(null) })
         }}
       />
-    </article>
+    </div>
   )
+}
+
+function StatusBadge({ item }: { item: InvitationItem }) {
+  const tone = item.status === 'AMBIGUOUS' || item.status === 'FAILED' ? 'warning' : item.status === 'COMPLETED' && item.reviewId ? 'success' : item.status === 'SENT' ? 'neutral' : 'neutral'
+  return <Badge tone={tone}>{invitationStatusLabel(item)}</Badge>
+}
+
+function StatusNote({ item }: { item: InvitationItem }) {
+  if (item.status === 'COMPLETED' && item.reviewId) {
+    return (
+      <Link className="mt-1 block underline-offset-4 hover:underline" to={`/admin/reviews/all/${item.reviewId}`}>
+        Відкрити відгук
+      </Link>
+    )
+  }
+  if (item.skipReason) {
+    return <p className="mt-1 text-xs text-muted-foreground">{INVITATION_REASON_LABELS[item.skipReason] ?? 'Надсилання пропущено'}</p>
+  }
+  if (item.status === 'FAILED') {
+    return <p className="mt-1 text-xs text-muted-foreground">Лист не вдалося надіслати.</p>
+  }
+  if (item.status === 'AMBIGUOUS') {
+    return <p className="mt-1 text-xs text-muted-foreground">Автоматично це запрошення не повторюється.</p>
+  }
+  if (item.status === 'SENT') {
+    return <p className="mt-1 text-xs text-muted-foreground">Поштовий сервіс прийняв лист до відправки.</p>
+  }
+  return null
+}
+
+function guestCell(item: InvitationItem) {
+  const label = item.guestDisplayName?.trim() || 'Ім’я недоступне'
+  if (item.guestId && item.guestDisplayName) {
+    return (
+      <Link className="underline-offset-4 hover:underline" to={`/admin/guests/${item.guestId}`}>
+        {label}
+      </Link>
+    )
+  }
+  return label
+}
+
+function stayText(item: InvitationItem) {
+  const reference = invitationStayReference(item)
+  if (item.reviewType === 'RESTAURANT') return reference ? `Замовлення ${reference}` : 'Замовлення ресторану'
+  if (item.bookingId) return adminBookingRef(item.bookingId)
+  return reference
+}
+
+function stayCell(item: InvitationItem) {
+  if (item.bookingId) {
+    return (
+      <Link className="underline-offset-4 hover:underline" to={`/admin/bookings/${item.bookingId}`}>
+        {adminBookingRef(item.bookingId)}
+      </Link>
+    )
+  }
+  return stayText(item) ?? '—'
+}
+
+function channelLabel(value: string | null) {
+  if (!value) return '—'
+  return CHANNEL_LABELS[value] ?? value
 }
 
 function SelectFilter({
@@ -315,105 +436,25 @@ function SelectFilter({
   )
 }
 
+function previewPagination(total: number, page: number, fallback?: InvitationPagination | null): InvitationPagination | null {
+  if (!fallback && total === 0) return { page: 1, pageSize: PAGE_SIZE, total: 0, totalPages: 0, truncated: false }
+  const pageSize = fallback?.pageSize ?? PAGE_SIZE
+  return {
+    page,
+    pageSize,
+    total,
+    totalPages: total === 0 ? 0 : Math.ceil(total / pageSize),
+    truncated: false,
+  }
+}
+
 function filterInvitations(items: InvitationItem[], filters: InvitationFilters) {
   return items.filter((item) => {
     if (filters.status && item.status !== filters.status) return false
     if (filters.reviewType && item.reviewType !== filters.reviewType) return false
-    if (filters.schedulingOrigin === 'UNKNOWN' && item.schedulingOrigin !== null) return false
-    if (filters.schedulingOrigin && filters.schedulingOrigin !== 'UNKNOWN' && item.schedulingOrigin !== filters.schedulingOrigin) return false
-    if (filters.guestId && item.guestId !== filters.guestId) return false
     if (filters.scheduledFrom && item.scheduledFor < filters.scheduledFrom) return false
     if (filters.scheduledTo && item.scheduledFor >= filters.scheduledTo) return false
+    if (filters.search && !invitationMatchesHistorySearch(item, filters.search)) return false
     return true
   })
-}
-
-function CreateInvitation({ allowSubmit }: { allowSubmit: boolean }) {
-  const create = useCreateInvitation()
-  const [bookingId, setBookingId] = useState('')
-  const [restaurantOrderId, setRestaurantOrderId] = useState('')
-  const [open, setOpen] = useState(false)
-  const [result, setResult] = useState<string | null>(null)
-  const prepared = manualInvitationBody({ bookingId, restaurantOrderId })
-
-  return (
-    <section className="max-w-xl space-y-3 rounded-md border border-border bg-surface px-4 py-4">
-      <h2 className="font-serif text-xl">Нове запрошення</h2>
-      <p className="text-sm text-muted-foreground">Потрібне одне: ідентифікатор бронювання або замовлення ресторану. Тип відгуку надсилати не потрібно.</p>
-      <Field label="Бронювання" htmlFor="invite-booking">
-        <Input id="invite-booking" value={bookingId} onChange={(event) => setBookingId(event.target.value)} autoComplete="off" />
-      </Field>
-      <Field label="Замовлення ресторану" htmlFor="invite-order">
-        <Input id="invite-order" value={restaurantOrderId} onChange={(event) => setRestaurantOrderId(event.target.value)} autoComplete="off" />
-      </Field>
-      {'error' in prepared && (bookingId || restaurantOrderId) ? <p className="text-xs text-destructive">{prepared.error}</p> : null}
-      {result ? <p className="text-sm">{result}</p> : null}
-      <Button type="button" disabled={'error' in prepared || create.isPending} onClick={() => setOpen(true)}>
-        Створити
-      </Button>
-      <ConfirmDialog
-        open={open}
-        title="Створити запрошення?"
-        description="Запит піде на сервер. Лист не відправляється цим кроком, якщо доставку вимкнено."
-        confirmLabel="Створити"
-        pending={create.isPending}
-        onOpenChange={(next) => {
-          if (!next && !create.isPending) setOpen(false)
-        }}
-        onConfirm={() => {
-          if ('error' in prepared) return
-          if (!allowSubmit) {
-            setOpen(false)
-            return
-          }
-          create.mutate(prepared.body, {
-            onSuccess: (created) => {
-              setOpen(false)
-              const reason = created.reason ? ` (${INVITATION_REASON_LABELS[created.reason] ?? created.reason})` : ''
-              const status = created.status in INVITATION_STATUS_LABELS ? INVITATION_STATUS_LABELS[created.status as InvitationStatus] : created.status
-              setResult(`Сервер відповів: ${status}${reason}.`)
-              setBookingId('')
-              setRestaurantOrderId('')
-            },
-          })
-        }}
-      />
-    </section>
-  )
-}
-
-function TemplatePreview({ frozen }: { frozen: boolean }) {
-  const [template, setTemplate] = useState<{ subject: string; text: string } | null>(null)
-  const [error, setError] = useState<string | null>(null)
-
-  async function load(kind: 'HOTEL' | 'RESTAURANT') {
-    setError(null)
-    try {
-      setTemplate(await getInvitationTemplate(kind))
-    } catch (caught) {
-      setError(errorMessage(caught))
-    }
-  }
-
-  return (
-    <section className="space-y-3">
-      <h2 className="font-serif text-xl">Шаблон</h2>
-      <p className="text-sm text-muted-foreground">Запит повертає тему і текст. Посилання в тексті лишається плейсхолдером, без токена.</p>
-      <div className="flex flex-col gap-2 sm:flex-row">
-        <Button type="button" variant="outline" disabled={frozen} onClick={() => void load('HOTEL')}>
-          Готель
-        </Button>
-        <Button type="button" variant="outline" disabled={frozen} onClick={() => void load('RESTAURANT')}>
-          Ресторан
-        </Button>
-      </div>
-      {error ? <p className="text-sm text-destructive">{error}</p> : null}
-      {template ? (
-        <div className="space-y-2 text-sm">
-          <p className="font-medium">{template.subject}</p>
-          <p className="whitespace-pre-wrap text-muted-foreground">{template.text}</p>
-        </div>
-      ) : null}
-    </section>
-  )
 }

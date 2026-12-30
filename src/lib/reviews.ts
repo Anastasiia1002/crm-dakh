@@ -62,7 +62,7 @@ export const PUBLICATION_LABELS = {
 export const INVITATION_STATUS_LABELS = {
   SCHEDULED: 'Заплановано',
   SENDING: 'Надсилається',
-  SENT: 'Надіслано',
+  SENT: 'Прийнято до відправки',
   COMPLETED: 'Відгук отримано',
   EXPIRED: 'Термін минув',
   REVOKED: 'Відкликано',
@@ -265,6 +265,7 @@ export type InvitationPagination = {
 export type InvitationList = {
   items: InvitationItem[]
   pagination: InvitationPagination | null
+  supportsSearch: boolean
 }
 
 export type InvitationFilters = {
@@ -274,6 +275,7 @@ export type InvitationFilters = {
   guestId?: string
   scheduledFrom?: string
   scheduledTo?: string
+  search?: string
   page?: number
   pageSize?: number
 }
@@ -429,6 +431,7 @@ export function invitationListSearch(filters: InvitationFilters, enriched: boole
   if (filters.guestId) params.set('guestId', filters.guestId)
   if (filters.scheduledFrom) params.set('scheduledFrom', filters.scheduledFrom)
   if (filters.scheduledTo) params.set('scheduledTo', filters.scheduledTo)
+  if (filters.search) params.set('search', filters.search)
   const page = filters.page && filters.page > 0 ? filters.page : 1
   const pageSize = Math.min(INVITATION_MAX_PAGE_SIZE, Math.max(1, filters.pageSize ?? INVITATION_MAX_PAGE_SIZE))
   params.set('page', String(page))
@@ -438,6 +441,107 @@ export function invitationListSearch(filters: InvitationFilters, enriched: boole
 
 export function utcDayInstant(value: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00.000Z` : undefined
+}
+
+const KYIV_DAY = /^\d{4}-\d{2}-\d{2}$/
+
+function kyivCalendarDay(instant: Date) {
+  const parts = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'Europe/Kyiv',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).formatToParts(instant)
+  const year = parts.find((part) => part.type === 'year')?.value
+  const month = parts.find((part) => part.type === 'month')?.value
+  const day = parts.find((part) => part.type === 'day')?.value
+  if (!year || !month || !day) return null
+  return `${year}-${month}-${day}`
+}
+
+/** UTC instant of 00:00 on a Europe/Kyiv calendar day. */
+export function kyivDayStartInstant(day: string) {
+  if (!KYIV_DAY.test(day)) return undefined
+  const [year, month, date] = day.split('-').map(Number)
+  let low = Date.UTC(year, month - 1, date) - 14 * 60 * 60 * 1000
+  let high = Date.UTC(year, month - 1, date) + 14 * 60 * 60 * 1000
+  while (low < high) {
+    const mid = Math.floor((low + high) / 2)
+    const local = kyivCalendarDay(new Date(mid))
+    if (!local || local < day) low = mid + 1
+    else high = mid
+  }
+  return kyivCalendarDay(new Date(low)) === day ? new Date(low).toISOString() : undefined
+}
+
+function nextCalendarDay(day: string) {
+  const [year, month, date] = day.split('-').map(Number)
+  const next = new Date(Date.UTC(year, month - 1, date + 1))
+  return next.toISOString().slice(0, 10)
+}
+
+/** Inclusive Kyiv start day and exclusive Kyiv end day, as UTC instants for the invitation list. */
+export function kyivScheduledRange(from: string, to: string) {
+  const scheduledFrom = from ? kyivDayStartInstant(from) : undefined
+  const scheduledTo = to ? kyivDayStartInstant(nextCalendarDay(to)) : undefined
+  return { scheduledFrom, scheduledTo }
+}
+
+export function invitationStatusLabel(item: { status: InvitationStatus; reviewId?: string | null }) {
+  if (item.status === 'COMPLETED' && !item.reviewId) return 'Завершено'
+  return INVITATION_STATUS_LABELS[item.status]
+}
+
+export function invitationStayReference(item: {
+  bookingId: string | null
+  restaurantOrderId: string | null
+  transaction: InvitationItem['transaction']
+}) {
+  if (item.transaction?.kind === 'RESTAURANT_ORDER' && item.transaction.reference) return item.transaction.reference
+  if (item.bookingId) {
+    const trimmed = item.bookingId.trim()
+    return trimmed.length <= 8 ? trimmed : trimmed.slice(0, 8)
+  }
+  return null
+}
+
+export function invitationHistoryFiltersActive(filters: InvitationFilters) {
+  return Boolean(filters.status || filters.reviewType || filters.scheduledFrom || filters.scheduledTo || filters.search)
+}
+
+export function invitationCanResend(item: { status: InvitationStatus; reviewId?: string | null; recipientPresent?: boolean; skipReason?: string | null; failureReason?: string | null }) {
+  if (item.reviewId) return false
+  if (item.status === 'FAILED' && item.failureReason === 'ACCEPTED_OR_UNKNOWN') return false
+  if (item.status === 'SKIPPED' && (item.skipReason === 'MISSING_EMAIL' || item.skipReason === 'REVIEW_EXISTS' || item.skipReason === 'COOLDOWN' || item.recipientPresent === false)) {
+    return false
+  }
+  return item.status === 'SENT' || item.status === 'FAILED' || item.status === 'EXPIRED' || item.status === 'SKIPPED'
+}
+
+export function invitationCanCancel(item: { status: InvitationStatus; reviewId?: string | null }) {
+  if (item.reviewId || item.status === 'COMPLETED' || item.status === 'SENDING') return false
+  return item.status !== 'CANCELLED' && item.status !== 'REVOKED'
+}
+
+export function invitationMatchesHistorySearch(
+  item: {
+    guestDisplayName: string | null
+    bookingId: string | null
+    restaurantOrderId: string | null
+    transaction: InvitationItem['transaction']
+  },
+  search: string,
+) {
+  const needle = search.trim().replace(/\s+/g, ' ').toLocaleLowerCase('uk')
+  if (!needle) return true
+  const fields = [
+    item.guestDisplayName,
+    item.bookingId,
+    invitationStayReference(item),
+    item.restaurantOrderId,
+    item.transaction?.reference ?? null,
+  ]
+  return fields.some((field) => field?.toLocaleLowerCase('uk').includes(needle) === true)
 }
 
 const GUEST_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -573,7 +677,7 @@ export function parseInvitations(body: unknown): InvitationList | null {
   if (!isRecord(body) || !Array.isArray(body.items)) return null
   const items = parseInvitationArray(body.items)
   if (!items) return null
-  return { items, pagination: parseInvitationPagination(body.pagination) }
+  return { items, pagination: parseInvitationPagination(body.pagination), supportsSearch: body.supportsSearch === true }
 }
 
 export function parseInvitation(body: unknown): InvitationItem | null {
