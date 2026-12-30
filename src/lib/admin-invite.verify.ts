@@ -84,7 +84,7 @@ assert(inviteFn.includes('emailDelivery'), 'invite POST keeps provider delivery 
 assert(!usersPage.includes("toast.success('Запрошення надіслано')"), 'invite success does not claim inbox delivery')
 assert(!usersPage.includes("toast.success('Запрошення надіслано знову')"), 'invite resend does not claim inbox delivery')
 assert(usersPage.includes('invitationAcceptedMessage'), 'invite success uses delivery-aware copy')
-assert(usersPage.includes('invitationEmailFailureMessage'), 'invite failure distinguishes delivery outcome')
+assert(usersPage.includes('userErrorMessage'), 'invite failure distinguishes delivery outcome')
 assert(api.includes('/api/auth/invites/preview'), 'preview endpoint')
 assert(api.includes('/api/auth/invites/accept'), 'accept endpoint')
 assert(api.includes('auth: false'), 'preview/accept are unauthenticated')

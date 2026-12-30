@@ -18,6 +18,7 @@ import {
   auditCategoryLabel,
   auditActorRoleLabel,
   entityHref,
+  formatAuditDetails,
   isAuditUnavailable,
   operationalAuditCategories,
   type AuditCategory,
@@ -39,6 +40,8 @@ const ENTITY_TYPES = [
   { value: 'Service', label: 'Послуга' },
   { value: 'AdminUser', label: 'Користувач' },
   { value: 'AdminInvitation', label: 'Запрошення' },
+  { value: 'AdminPermissionOverride', label: 'Індивідуальні доступи' },
+  { value: 'HotelRoleGrant', label: 'Доступи ролі' },
   { value: 'RatePlan', label: 'Тариф' },
 ]
 
@@ -245,7 +248,7 @@ export function AuditLogPanel() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">Усі</SelectItem>
-              {ENTITY_TYPES.filter((item) => canExport || !['AdminUser', 'AdminInvitation', 'RatePlan'].includes(item.value)).map(
+              {ENTITY_TYPES.filter((item) => canExport || !['AdminUser', 'AdminInvitation', 'AdminPermissionOverride', 'HotelRoleGrant', 'RatePlan'].includes(item.value)).map(
                 (item) => (
                   <SelectItem key={item.value} value={item.value}>
                     {item.label}
@@ -343,8 +346,12 @@ export function AuditLogPanel() {
               />
               <div>
                 <dt className="text-muted-foreground">Деталі</dt>
-                <dd className="mt-1 whitespace-pre-wrap break-all font-mono text-xs">
-                  {selected.details ? JSON.stringify(selected.details, null, 2) : 'Немає'}
+                <dd className="mt-1 space-y-1">
+                  {formatAuditDetails(selected, staffItems).length > 0 ? (
+                    formatAuditDetails(selected, staffItems).map((line) => <p key={line}>{line}</p>)
+                  ) : (
+                    <p>Немає</p>
+                  )}
                 </dd>
               </div>
             </dl>
