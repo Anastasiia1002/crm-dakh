@@ -6,6 +6,7 @@ import {
   adminBookingDateFilterReady,
   adminBookingRef,
   adminBookingStatusActions,
+  adminGuestHeading,
   adminGuestName,
   adminRoomsLabel,
   assertAdminBookingDetail,
@@ -80,6 +81,10 @@ export function runAdminBookingViewChecks(): string[] {
 
   assert(adminBookingRef('abcdef12-3456-7890') === 'abcdef12', 'ref shortens uuid')
   assert(adminGuestName(baseListItem.guest) === 'Іван Коваль', 'guest name')
+  assert(adminGuestHeading(baseListItem.guest) === 'Коваль Іван', 'guest heading surname first')
+  assert(adminGuestHeading({ ...baseListItem.guest, firstName: '', lastName: 'Коваль' }) === 'Коваль', 'guest heading last only')
+  assert(adminGuestHeading({ ...baseListItem.guest, firstName: 'Іван', lastName: '' }) === 'Іван', 'guest heading first only')
+  assert(adminGuestHeading({ ...baseListItem.guest, firstName: '  ', lastName: '' }) === '—', 'guest heading missing')
   assert(adminRoomsLabel(baseListItem.rooms) === 'Standard · 101', 'rooms label uses the type, then the physical number')
   assert(
     adminRoomsLabel([{ ...baseListItem.rooms[0], number: 'dakh-room-14-3', roomTypeName: 'Номер 14/3' }]) === 'Номер 14/3',

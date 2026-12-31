@@ -43,6 +43,14 @@ export function adminGuestName(guest: AdminBookingGuest) {
   return full || '—'
 }
 
+/** Booking details heading: surname, then given name. Missing parts are omitted. */
+export function adminGuestHeading(guest: AdminBookingGuest) {
+  const first = guest.firstName?.trim() ?? ''
+  const last = guest.lastName?.trim() ?? ''
+  const full = `${last} ${first}`.trim()
+  return full || '—'
+}
+
 export function adminRoomsLabel(rooms: readonly AdminBookingRoom[]) {
   if (rooms.length === 0) return '—'
   return rooms
