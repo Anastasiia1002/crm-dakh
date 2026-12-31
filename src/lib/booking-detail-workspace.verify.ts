@@ -37,6 +37,8 @@ assert(page.includes('/admin/inquiries/${linkedInquiry.data.id}'), 'the inquiry 
 assert(page.includes('Відкрити початковий запит Instagram'), 'staff see the original inquiry from the booking')
 assert(!page.includes('activity') && !page.includes('timeline'), 'no invented activity log')
 assert(page.includes('lg:grid-cols-[minmax(0,1.65fr)_minmax(16rem,0.9fr)]'), 'desktop uses a 65/35 workspace grid')
+assert(page.includes('min-w-0 flex-1 space-y-2'), 'guest heading keeps the remaining desktop width')
+assert(page.includes('adminGuestHeading(booking.guest)'), 'booking heading uses surname then given name')
 
 const actions = readFileSync(new URL('../components/bookings/BookingDetailActions.tsx', import.meta.url), 'utf8')
 assert(actions.includes('<details'), 'overflow is in the document for infrequent actions')
