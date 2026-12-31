@@ -178,7 +178,7 @@ export function BookingDetailPage() {
           Бронювання
         </Link>
         <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-          <div className="min-w-0 space-y-2">
+          <div className="min-w-0 flex-1 space-y-2">
             <div className="flex flex-wrap items-center gap-2">
               <p className="font-sans text-xs font-medium tracking-[0.08em] text-muted uppercase" title={booking.id}>
                 {adminBookingRef(booking.id)}
